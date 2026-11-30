@@ -1,0 +1,47 @@
+{
+  "schema_version": "m4.v1",
+  "conditions": [
+    {
+      "condition_id": "text_web_none",
+      "uses_image": false,
+      "evidence_mode": "web",
+      "history_strategy": "none"
+    },
+    {
+      "condition_id": "vision_web_none",
+      "uses_image": true,
+      "evidence_mode": "web",
+      "history_strategy": "none"
+    },
+    {
+      "condition_id": "vision_fusion_none",
+      "uses_image": true,
+      "evidence_mode": "fusion_fixed",
+      "history_strategy": "none"
+    },
+    {
+      "condition_id": "vision_fusion_full",
+      "uses_image": true,
+      "evidence_mode": "fusion_fixed",
+      "history_strategy": "full"
+    },
+    {
+      "condition_id": "vision_fusion_summary",
+      "uses_image": true,
+      "evidence_mode": "fusion_fixed",
+      "history_strategy": "summary"
+    },
+    {
+      "condition_id": "vision_fusion_window2",
+      "uses_image": true,
+      "evidence_mode": "fusion_fixed",
+      "history_strategy": "window2"
+    },
+    {
+      "condition_id": "vision_adaptive_none",
+      "uses_image": true,
+      "evidence_mode": "fusion_adaptive",
+      "history_strategy": "none"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "schema_version": "m4.v1",
+  "experiment_id": "exp2",
+  "plan_path": "experiments/m4/plan.json",
+  "conditions_path": "experiments/m4/conditions.json",
+  "results_path": "results/m4/exp2",
+  "configuration_status": "read_from_shared_plan"
+}

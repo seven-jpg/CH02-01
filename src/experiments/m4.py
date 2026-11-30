@@ -1,0 +1,249 @@
+"""A's offline experiment policy. No provider calls or performance claims.
+
+Defaults are engineering choices until a dated snapshot binds actual inputs.
+A configuration snapshot does not certify generation/evaluation artifacts.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import math
+from pathlib import Path
+import re
+from typing import Any
+
+from src.contracts.m3 import (
+    ContractError, config_sha256, file_sha256, find_secret_keys, load_json,
+)
+from src.contracts.m4 import is_sha256, reference_fields
+
+EXPECTED = {
+    "text_web_none": (False, "web", "none"),
+    "vision_web_none": (True, "web", "none"),
+    "vision_fusion_none": (True, "fusion_fixed", "none"),
+    "vision_fusion_full": (True, "fusion_fixed", "full"),
+    "vision_fusion_summary": (True, "fusion_fixed", "summary"),
+    "vision_fusion_window2": (True, "fusion_fixed", "window2"),
+    "vision_adaptive_none": (True, "fusion_adaptive", "none"),
+}
+VARIANTS = ["clean", "blur", "occlusion", "low_light"]
+# source_dev/target_dev/quality_dev are manifest roles, not split values.
+DEV_SPLITS = {"dev"}
+
+
+def _require(ok: bool, message: str) -> None:
+    if not ok:
+        raise ContractError(message)
+
+
+def _number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def validate_plan(plan: dict, conditions: dict) -> None:
+    _require(isinstance(plan, dict) and isinstance(conditions, dict), "Plan and conditions must be objects")
+    _require(not find_secret_keys(plan) and not find_secret_keys(conditions), "Do not put credentials in shared config")
+    _require(plan.get("schema_version") == conditions.get("schema_version") == "m4.v1", "Expected m4.v1")
+    rows = conditions.get("conditions", [])
+    _require(isinstance(rows, list) and all(isinstance(row, dict) for row in rows), "conditions must be objects")
+    mapping = {row.get("condition_id"): row for row in rows}
+    _require(len(rows) == len(EXPECTED) == len(mapping) and set(mapping) == set(EXPECTED), "Seven shared condition IDs required, without duplicates")
+    for ident, expected in EXPECTED.items():
+        row = mapping[ident]
+        actual = (row.get("uses_image"), row.get("evidence_mode"), row.get("history_strategy"))
+        _require(type(row.get("uses_image")) is bool and actual == expected, "Condition semantics changed: " + ident)
+    exps = plan.get("experiments", [])
+    _require(isinstance(exps, list) and len(exps) == 6 and {x.get("experiment_id") for x in exps} == {f"exp{i}" for i in range(1, 7)}, "Exactly experiments 1-6 required")
+    for exp in exps:
+        ids = exp.get("conditions", [])
+        _require(bool(ids) and len(ids) == len(set(ids)) and set(ids) <= set(EXPECTED), "Invalid experiment conditions")
+        _require(bool(exp.get("manifest_roles")), "Manifest roles required")
+        _require(bool(exp.get("variants")) and set(exp["variants"]) <= set(VARIANTS), "Unknown image variant")
+    _require(plan.get("image_variants") == VARIANTS, "Expected four image variants")
+    profiles = plan.get("scale_profiles", {})
+    _require(plan.get("active_scale") in profiles, "Unknown active scale")
+    for size in profiles.values():
+        _require(all(type(size.get(k)) is int and size[k] > 0 for k in ("single_questions", "multi_sessions", "robust_questions")), "Positive integer sizes required")
+        _require(size["robust_questions"] <= size["single_questions"], "Robustness questions must be a subset of single-turn questions")
+    retrieval = plan["retrieval"]
+    total = retrieval["total_evidence_chars"]
+    _require(type(total) is int and total > 0, "Positive shared evidence character budget required")
+    _require(retrieval.get("evidence_budget_unit") == "unicode_characters", "Character budget must not be called a token budget")
+    for name in ("fixed_allocation", "adaptive_allocation", "web_only_allocation"):
+        quotas = retrieval[name]
+        _require(set(quotas) == {"web", "image"} and all(type(v) is int and v >= 0 for v in quotas.values()) and sum(quotas.values()) == total, "Source quotas must equal the shared budget")
+    _require(not retrieval.get("use_history_in_query") and not retrieval.get("use_reference_answers"), "Current experiments keep retrieval independent of history and reference answers")
+    _require(plan["history"]["window_turns"] == 2, "window2 means two completed question-answer turns")
+    _require(plan["evaluation"]["response_max_tokens"] == 75, "Evaluation response cap must remain 75 tokens")
+    for key in ("brightness_threshold", "sharpness_threshold"):
+        value = plan["adaptive"].get(key)
+        _require(value is None or (_number(value) and value >= 0), "Quality thresholds must be finite and nonnegative")
+
+
+def plan_report(plan: dict, conditions: dict, experiments: list[str] | None = None) -> dict:
+    validate_plan(plan, conditions)
+    selected = experiments or [f"exp{i}" for i in range(1, 7)]
+    _require(bool(selected) and len(selected) == len(set(selected)) and set(selected) <= {f"exp{i}" for i in range(1, 7)}, "Unknown or repeated experiment")
+    pending: list[dict] = []
+    def need(ok: bool, field: str, owner: str, explanation: str) -> None:
+        if not ok:
+            pending.append({"field": field, "from": owner, "required_input": explanation})
+    for key in ("provider", "model", "endpoint"):
+        need(isinstance(plan["generation"].get(key), str) and bool(plan["generation"][key].strip()), "generation." + key, "D 熊天赐", "Actual common vision generation configuration after capability check")
+    need(plan["generation"].get("vision_verified") is True, "generation.vision_verified", "D 熊天赐", "Verify one real image request; attach its request log at handoff")
+    for key in ("judge_provider", "judge_model", "judge_config_sha256"):
+        value = plan["evaluation"].get(key)
+        valid = isinstance(value, str) and bool(value.strip())
+        if key.endswith("sha256"):
+            valid = valid and bool(re.fullmatch(r"[0-9a-f]{64}", value))
+        need(valid, "evaluation." + key, "E 张子轩", "Current common judging configuration and its canonical hash")
+    if set(selected) & {"exp2", "exp3"}:
+        limit = plan["history"].get("max_input_tokens")
+        need(type(limit) is int and limit > plan["generation"]["max_tokens"], "history.max_input_tokens", "D 熊天赐", "Model context budget including image/request overhead; full history never silently truncated")
+        need(bool(plan["history"].get("token_counter_id")), "history.token_counter_id", "D 熊天赐", "Real tokenizer/counting implementation compatible with chosen model")
+    if "exp5" in selected:
+        domain = plan["cross_domain"]
+        for field in ("source_domain", "target_domain"):
+            need(bool(domain.get(field)), "cross_domain." + field, "B 林一方 → A", "Domain counts and disjoint source_dev/target_dev/target_test manifests")
+        need(not domain.get("source_domain") or domain.get("source_domain") != domain.get("target_domain"), "cross_domain.distinct", "A", "Source and target must be different domains")
+    if "exp6" in selected:
+        for field in ("brightness_threshold", "sharpness_threshold", "quality_dev_manifest_sha256"):
+            value = plan["adaptive"].get(field)
+            need(value is not None and (not field.endswith("sha256") or bool(re.fullmatch(r"[0-9a-f]{64}", str(value)))), "adaptive." + field, "B 林一方 → A", "Calibrate only on disjoint development image quality records")
+    roles = sorted({role for exp in plan["experiments"] if exp["experiment_id"] in selected for role in exp["manifest_roles"]})
+    return {"schema_version": "m4.v1", "structurally_valid": True,
+            "selected_experiments": selected, "plan_sha256": config_sha256(plan),
+            "conditions_sha256": config_sha256(conditions), "pending_settings": pending,
+            "settings_complete": not pending, "required_manifest_roles": roles,
+            "formal_run_ready": False,
+            "acceptance_note": "This checks configuration only. B/C/D/E artifacts and provider logs require check_m4_artifacts and scientific review."}
+
+
+def estimate_calls(plan: dict, *, turns: int | None = None) -> dict:
+    size = plan["scale_profiles"][plan["active_scale"]]
+    sessions = size["multi_sessions"]
+    turn_count = turns if turns is not None else sessions * 5
+    _require(type(turn_count) is int and turn_count >= sessions, "Total multi-turn question count cannot be below session count")
+    calls = {"exp1": 3 * size["single_questions"], "exp2_answers": 4 * turn_count,
+             "exp2_summaries": turn_count - sessions, "exp3_new": turn_count,
+             "exp4_new_if_clean_reused": 6 * size["robust_questions"],
+             "exp6_new_upper_bound": 4 * size["robust_questions"]}
+    return {"scale": plan["active_scale"], "sizes": size, "multi_turn_count": turn_count,
+            "turn_count_is_estimate": turns is None, "generation_calls": calls,
+            "total_excluding_exp5_dev_retries_and_judge": sum(calls.values()),
+            "not_included": ["exp5 additional coverage", "dev", "retries", "judge calls"],
+            "note": "Counts are requests, not money or guaranteed elapsed time; reuse requires identical effective inputs."}
+
+
+def _quantile(values: list[float], q: float) -> float:
+    ordered = sorted(values)
+    position = (len(ordered) - 1) * q
+    lo, hi = math.floor(position), math.ceil(position)
+    return ordered[lo] + (ordered[hi] - ordered[lo]) * (position - lo)
+
+
+def calibrate_quality(rows: list[dict], *, manifest_sha256: str, quantile: float = 0.2) -> dict:
+    """Predeclared heuristic calibration, not validation-set optimization.
+
+    Only unique clean development images establish low-brightness/sharpness
+    thresholds. Perturbed and formal-test images are excluded by rejection.
+    """
+    _require(bool(re.fullmatch(r"[0-9a-f]{64}", manifest_sha256)), "Expected dev manifest SHA256")
+    _require(_number(quantile) and 0 < quantile < 1, "Quantile must lie strictly between 0 and 1")
+    unique: dict[str, tuple[float, float]] = {}
+    _require(bool(rows), "Development quality data is empty")
+    for row in rows:
+        _require(row.get("split") in DEV_SPLITS and row.get("image_variant") == "clean", "Calibration accepts clean development images only")
+        _require(row.get("manifest_sha256") == manifest_sha256 and row.get("status") == "ok", "Quality provenance or status mismatch")
+        digest = row.get("image_sha256", "")
+        _require(isinstance(digest, str) and bool(re.fullmatch(r"[0-9a-f]{64}", digest)), "Actual image SHA256 required")
+        brightness, sharpness = row.get("brightness"), row.get("sharpness")
+        _require(_number(brightness) and 0 <= brightness <= 255 and _number(sharpness) and sharpness >= 0, "Invalid image quality values")
+        values = (float(brightness), float(sharpness))
+        _require(digest not in unique or unique[digest] == values, "Same image hash has inconsistent quality metrics")
+        unique[digest] = values
+    _require(len(unique) >= 5, "At least five distinct dev images required; more recommended")
+    return {"schema_version": "m4.v1", "rule": "linear_quantile_of_unique_clean_dev_images",
+            "quantile": quantile, "unique_clean_images": len(unique),
+            "brightness_threshold": _quantile([v[0] for v in unique.values()], quantile),
+            "sharpness_threshold": _quantile([v[1] for v in unique.values()], quantile),
+            "quality_dev_manifest_sha256": manifest_sha256,
+            "metric_method": "preprocessing.eda._image_proxies/PIL_uint8_Laplacian_v1",
+            "trigger": "brightness < brightness_threshold OR sharpness < sharpness_threshold",
+            "claim": "Heuristic calibration only; robustness benefit remains to be measured."}
+
+
+def select_dev_condition(rows: list[dict], *, expected_ids: list[str]) -> dict:
+    """E may call this after scoring a single domain's dev split.
+
+    A complete paired set is required; technical failures cannot win selection
+    by shrinking the denominator. Targets or evaluation labels are rejected.
+    """
+    candidates = ["vision_web_none", "vision_fusion_none"]
+    _require(bool(expected_ids) and len(expected_ids) == len(set(expected_ids)), "Expected IDs must be nonempty and unique")
+    indexed: dict[str, dict[str, str]] = {key: {} for key in candidates}
+    manifests, splits, domains = set(), set(), set()
+    for row in rows:
+        _require(row.get("split") in DEV_SPLITS, "Only development scores can select domain configuration")
+        condition, ident = row.get("condition_id"), row.get("interaction_id")
+        _require(condition in indexed and ident in expected_ids and ident not in indexed[condition], "Unexpected or duplicate selection score")
+        _require(row.get("status") == "ok" and row.get("verdict") in {"CORRECT", "WRONG", "MISSING"}, "Resolve technical scoring failures before selection")
+        indexed[condition][ident] = row["verdict"]
+        manifests.add(row.get("manifest_sha256"))
+        splits.add(row["split"])
+        domains.add(row.get("domain"))
+    _require(len(manifests) == 1 and isinstance(next(iter(manifests)), str) and bool(re.fullmatch(r"[0-9a-f]{64}", next(iter(manifests)))), "Selection must bind one manifest")
+    _require(len(splits) == 1 and len(domains) == 1 and isinstance(next(iter(domains)), str) and bool(next(iter(domains))), "Select separately in each domain and split")
+    metrics = []
+    for condition in candidates:
+        labels = indexed[condition]
+        _require(set(labels) == set(expected_ids), "Both candidate conditions need complete paired dev scores")
+        correct, wrong = sum(v == "CORRECT" for v in labels.values()), sum(v == "WRONG" for v in labels.values())
+        metrics.append({"condition_id": condition, "n": len(labels), "correct": correct, "wrong": wrong,
+                        "truthfulness": (correct - wrong) / len(labels), "wrong_rate": wrong / len(labels)})
+    winner = min(metrics, key=lambda x: (-x["truthfulness"], x["wrong_rate"], candidates.index(x["condition_id"])))
+    return {"selected_condition_id": winner["condition_id"], "metrics": metrics,
+            "manifest_sha256": next(iter(manifests)), "split": next(iter(splits)), "domain": next(iter(domains)),
+            "rule": "highest truthfulness; lowest wrong rate; prefer vision_web_none"}
+
+
+def snapshot(plan_path: Path, conditions_path: Path, manifests: dict[str, Path], experiments: list[str]) -> dict:
+    plan, conditions = load_json(plan_path), load_json(conditions_path)
+    report = plan_report(plan, conditions, experiments)
+    _require(report["settings_complete"], "Settings are pending; run check and obtain the listed team inputs first")
+    _require(set(manifests) == set(report["required_manifest_roles"]), "Bind exactly the selected experiments' required manifest roles")
+    bound = {}
+    groups: dict[tuple[str, str], set[str]] = {}
+    for role, path in manifests.items():
+        manifest = load_json(path)
+        _require(isinstance(manifest, dict) and manifest.get("schema_version") == "m4.v1", "Expected M4 manifest")
+        _require(manifest.get("classification") == "official", "Synthetic fixtures cannot freeze a formal configuration")
+        _require(not find_secret_keys(manifest), "Manifest must not contain credential fields")
+        _require(not reference_fields(manifest), "Problem-side manifest must not contain reference answers")
+        _require(isinstance(manifest.get("revision"), str) and bool(re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", manifest["revision"])), "Immutable dataset revision required")
+        _require(isinstance(manifest.get("samples"), list) and bool(manifest["samples"]), "Manifest samples required")
+        expected_split = "dev" if role in {"source_dev", "target_dev", "quality_dev"} else "eval"
+        expected_domain = plan["cross_domain"].get("source_domain" if role == "source_dev" else "target_domain") if role in {"source_dev", "target_dev", "target_test"} else None
+        seen = set()
+        for sample in manifest["samples"]:
+            _require(isinstance(sample, dict) and sample.get("split") == expected_split, "Manifest role and dev/eval split disagree")
+            _require(expected_domain is None or sample.get("domain") == expected_domain, "Manifest domain does not match selected source/target domain")
+            ident = sample.get("interaction_id")
+            _require(isinstance(ident, str) and bool(ident) and ident not in seen, "Manifest IDs must be nonempty and unique")
+            seen.add(ident)
+            _require(isinstance(sample.get("session_id"), str) and bool(sample["session_id"]), "Manifest session_id required")
+            clean = sample.get("images", {}).get("clean", {})
+            _require(is_sha256(clean.get("image_sha256")), "Manifest clean image hash required")
+            for key, value in (("id", ident), ("session", sample["session_id"]), ("image", clean["image_sha256"]), ("image_group", sample.get("image_group_id"))):
+                if value:
+                    groups.setdefault((key, value), set()).add(expected_split)
+        bound[role] = {"filename": path.name, "file_sha256": file_sha256(path), "samples": len(manifest["samples"])}
+    _require(all(len(splits) == 1 for splits in groups.values()), "Bound manifests leak IDs/sessions/images across dev and eval")
+    if "exp6" in experiments:
+        _require(bound["quality_dev"]["file_sha256"] == plan["adaptive"]["quality_dev_manifest_sha256"], "Adaptive thresholds were calibrated on a different dev manifest")
+    return {"schema_version": "m4.v1", "record_type": "configuration_snapshot",
+            "created_at_utc": datetime.now(timezone.utc).isoformat(), "selected_experiments": experiments,
+            "configuration_frozen": True, "data_and_run_acceptance_complete": False,
+            "scope": "Binds settings and supplied manifest bytes only; use check_m4_artifacts on actual data, source requests and results before acceptance.",
+            "plan": plan, "conditions": conditions,
+            "plan_file_sha256": file_sha256(plan_path), "conditions_file_sha256": file_sha256(conditions_path),
+            "plan_sha256": config_sha256(plan), "conditions_sha256": config_sha256(conditions), "manifests": bound}
