@@ -7,8 +7,10 @@ M3（默认，行为与历史版本一致）：
 M4（实验1-6 数据与图像；--mode m4）：
     python preprocessing/prepare_data.py --mode m4 --config experiments/m3/data.json \
         --role single_eval --size 100 --output-dir data/processed/m4
-    生成 data/processed/m4/single_eval/{manifest,questions,answers}.jsonl 与共享
-    图片目录 data/processed/m4/images/（image-root 约定为 data/processed/m4）。
+    python preprocessing/prepare_data.py --mode m4 --config experiments/m4/data_multi.json \
+        --role multi_eval --size 30 --output-dir data/processed/m4
+    生成 data/processed/m4/{single_eval,multi_eval}/{manifest,questions,answers}.jsonl
+    与共享图片目录 data/processed/m4/images/（image-root 约定为 data/processed/m4）。
     复用同一套 turns/answers 配对、标签解码、分组与分层抽样逻辑；新增原图导出
     （内嵌图 PIL 保存、外链图下载）与 m4.v1 清单/问题/答案写出。
 
@@ -56,7 +58,7 @@ def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def load_config(path: str) -> dict:
+def load_config(path: str, require_subsets: bool = True) -> dict:
     p = Path(path)
     if not p.is_absolute():
         p = REPO_ROOT / p
@@ -65,7 +67,7 @@ def load_config(path: str) -> dict:
         sys.exit(1)
     with open(p, "r", encoding="utf-8") as f:
         cfg = json.load(f)
-    required = ["dataset_id", "revision", "split", "seed", "subsets", "subset_order"]
+    required = ["dataset_id", "revision", "split", "seed"] + (["subsets", "subset_order"] if require_subsets else [])
     missing = [k for k in required if k not in cfg]
     if missing:
         print(f"ERROR: config missing keys: {missing}", file=sys.stderr)
@@ -79,10 +81,11 @@ def load_config(path: str) -> dict:
     if cfg["seed"] != 42:
         print(f"ERROR: protocol requires seed=42, got {cfg['seed']}", file=sys.stderr)
         sys.exit(1)
-    for name in cfg["subsets"]:
-        if name not in ("smoke", "dev", "eval"):
-            print(f"ERROR: unknown subset {name!r} (allowed: smoke/dev/eval)", file=sys.stderr)
-            sys.exit(1)
+    if require_subsets:
+        for name in cfg["subsets"]:
+            if name not in ("smoke", "dev", "eval"):
+                print(f"ERROR: unknown subset {name!r} (allowed: smoke/dev/eval)", file=sys.stderr)
+                sys.exit(1)
     return cfg
 
 
@@ -177,7 +180,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--subsets", default="smoke,dev,eval",
                         help="本次导出的子集（逗号分隔）。manifest 始终含三集合完整 ID 清单与哈希")
     parser.add_argument("--role", default="single_eval",
-                        help="M4 清单角色（当前仅 single_eval）")
+                        help="M4 清单角色（single_eval / multi_eval）")
     parser.add_argument("--size", type=int, default=100,
                         help="M4 抽样题数（standard=100 / reduced=50）")
     args = parser.parse_args(argv)
@@ -504,29 +507,8 @@ def _export_clean_image(split, row_idx: int, images_dir: Path, dedup: dict,
     return None
 
 
-def main_m4(args) -> int:
-    """M4 单轮题导出（single_eval）：分层抽样 + 原图导出 + m4.v1 清单/问题/答案。"""
-    cfg = load_config(args.config)
-    out_root = Path(args.output_dir)
-    if not out_root.is_absolute():
-        out_root = REPO_ROOT / out_root
-    role, size = args.role, args.size
-    if role != "single_eval":
-        print(f"ERROR: M4 role {role!r} not implemented yet (only single_eval)", file=sys.stderr)
-        return 2
-    if size < 1:
-        print("ERROR: --size must be >= 1", file=sys.stderr)
-        return 2
-
-    from datasets import load_dataset
-
-    t0 = time.time()
-    ds = load_dataset(cfg["dataset_id"], revision=cfg["revision"])
-    if cfg["split"] not in ds:
-        print(f"ERROR: split {cfg['split']!r} not found. actual: {list(ds.keys())}", file=sys.stderr)
-        return 2
-    split = ds[cfg["split"]]
-    features = split.features
+def _label_names(features) -> dict:
+    """从 features 提取 turns 内 ClassLabel 的官方名称映射（M4 共用）。"""
     label_names: dict = {}
     turns_feat = features.get("turns")
     if isinstance(turns_feat, dict):
@@ -540,10 +522,28 @@ def main_m4(args) -> int:
                 label_names[k] = None
     else:
         label_names = {k: None for k in ("domain", "query_category", "dynamism", "image_quality")}
+    return label_names
 
-    # ---------- 逐行解析（同 M3 规则；另剔除缺 session/缺标签行） ----------
-    rows_info: list[dict] = []
-    all_turns: list[dict] = []
+
+def _load_m4_split(cfg: dict):
+    """加载 M4 数据集 split，返回 (split, label_names)。"""
+    from datasets import load_dataset
+    ds = load_dataset(cfg["dataset_id"], revision=cfg["revision"])
+    if cfg["split"] not in ds:
+        print(f"ERROR: split {cfg['split']!r} not found. actual: {list(ds.keys())}", file=sys.stderr)
+        sys.exit(1)
+    split = ds[cfg["split"]]
+    return split, _label_names(split.features)
+
+
+def _parse_rows(split, label_names: dict) -> tuple[list, list, Counter]:
+    """逐行解析数据集（M4 共用）：返回 (rows_info, all_turns, counts)。
+
+    按 interaction_id 配对答案；剔除空 query/无答案/无标签的轮次（多轮模式下由上层
+    再按会话完整性整体剔除）。
+    """
+    rows_info: list = []
+    all_turns: list = []
     counts: Counter = Counter()
     n_rows = 0
     for row in split:
@@ -581,18 +581,23 @@ def main_m4(args) -> int:
                 "domain": t.get("domain"), "query_category": t.get("query_category"),
                 "query": query, "ground_truth": str(gt), "row_idx": row_idx,
             })
+    return rows_info, all_turns, counts
 
-    # ---------- ID 唯一性（同 M3 规则） ----------
+
+def _assign_ids(all_turns: list, cfg: dict) -> Counter:
+    """ID 唯一性处理（同 M3 规则），返回补计数。"""
     id_counter = Counter(t["interaction_id"] for t in all_turns)
     dup_ids = {k: v for k, v in id_counter.items() if v > 1}
-    counts["duplicate_interaction_ids"] = len(dup_ids)
     for t in all_turns:
         if t["interaction_id"] in dup_ids or len(t["interaction_id"]) == 0:
             t["final_id"] = f"st:{cfg['split']}:{t['session_id']}:{t['turn_index']}"
         else:
             t["final_id"] = t["interaction_id"]
+    return Counter({"duplicate_interaction_ids": len(dup_ids)})
 
-    # ---------- 分组（同 M3：session / 相同图像字节 / 相同官方 URL / 相同 query 文本） ----------
+
+def _build_groups(rows_info: list, all_turns: list) -> list:
+    """union-find 分组（同 M3：session / 相同图像字节 / 相同官方 URL / 相同 query 文本）。"""
     uf = UnionFind(len(rows_info))
     img_map: dict = {}
     url_map: dict = {}
@@ -623,6 +628,34 @@ def main_m4(args) -> int:
     for g in group_list:
         doms = Counter(t["domain"] for t in g["turns"] if t["domain"] is not None)
         g["domain"] = doms.most_common(1)[0][0] if doms else None
+    return group_list
+
+
+def main_m4(args) -> int:
+    """M4 导出入口：single_eval（实验1）或 multi_eval（实验2）。"""
+    cfg = load_config(args.config, require_subsets=False)
+    out_root = Path(args.output_dir)
+    if not out_root.is_absolute():
+        out_root = REPO_ROOT / out_root
+    if args.size < 1:
+        print("ERROR: --size must be >= 1", file=sys.stderr)
+        return 2
+    if args.role == "single_eval":
+        return _main_single_eval(args, cfg, out_root)
+    if args.role == "multi_eval":
+        return _main_multi_eval(args, cfg, out_root)
+    print(f"ERROR: M4 role {args.role!r} not implemented (single_eval / multi_eval)", file=sys.stderr)
+    return 2
+
+
+def _main_single_eval(args, cfg, out_root) -> int:
+    """实验1：单轮 100 题全 eval，每题一张图片。"""
+    size = args.size
+    t0 = time.time()
+    split, label_names = _load_m4_split(cfg)
+    rows_info, all_turns, counts = _parse_rows(split, label_names)
+    counts.update(_assign_ids(all_turns, cfg))
+    group_list = _build_groups(rows_info, all_turns)
 
     # ---------- 分层抽样：按域配额贪心 + 图不可用补抽（seed=42） ----------
     rng = random.Random(cfg["seed"])
@@ -728,7 +761,7 @@ def main_m4(args) -> int:
         "revision": cfg["revision"],
         "samples": samples,
     }
-    role_dir = out_root / role
+    role_dir = out_root / "single_eval"
     role_dir.mkdir(parents=True, exist_ok=True)
     manifest_bytes = _stable_bytes(manifest)
     manifest_sha = sha256_hex(manifest_bytes)
@@ -754,9 +787,188 @@ def main_m4(args) -> int:
                      if rows_info[t["row_idx"]]["image_hash"] is not None)
     n_external = len(samples) - n_embedded
     print(json.dumps({
-        "role": role,
+        "role": "single_eval",
         "size_requested": size,
         "size_actual": len(samples),
+        "manifest_sha256": manifest_sha,
+        "image_root": "data/processed/m4",
+        "images_dir": str(images_dir),
+        "embedded_images": n_embedded,
+        "external_images": n_external,
+        "image_files": len(list(images_dir.iterdir())),
+        "exclusions": dict(counts),
+        "elapsed_seconds": round(time.time() - t0, 2),
+    }, ensure_ascii=False, indent=2))
+    print(f"manifest written: {role_dir / 'manifest.json'}")
+    return 0
+
+
+def _main_multi_eval(args, cfg, out_root) -> int:
+    """实验2：按会话抽样（size=会话数），完整会话全 eval，同会话各轮共用一张原图。"""
+    size = args.size
+    t0 = time.time()
+    split, label_names = _load_m4_split(cfg)
+    rows_info, all_turns, counts = _parse_rows(split, label_names)
+
+    # ---------- 会话完整性：任一轮缺失/无 session → 整会话剔除（验收器要求轮次 0..n-1 完整） ----------
+    kept_per_row = Counter(t["row_idx"] for t in all_turns)
+    bad_rows = {ri for ri, info in enumerate(rows_info)
+                if info["session_id"] is None or kept_per_row.get(ri, 0) != info["n_turns"]}
+    counts["incomplete_session_excluded"] = len(bad_rows)
+    all_turns = [t for t in all_turns if t["row_idx"] not in bad_rows]
+
+    counts.update(_assign_ids(all_turns, cfg))
+    group_list = _build_groups(rows_info, all_turns)
+
+    # ---------- 分层抽样：按会话 domain 配额贪心 + 图不可用补抽（seed=42） ----------
+    rng = random.Random(cfg["seed"])
+    rng.shuffle(group_list)
+    sessions = len({t["row_idx"] for t in all_turns})
+    row_dom: dict = {}
+    for t in all_turns:
+        row_dom.setdefault(t["row_idx"], []).append(t["domain"])
+    for ri, doms in row_dom.items():
+        valid = [d for d in doms if d is not None]
+        row_dom[ri] = Counter(valid).most_common(1)[0][0] if valid else None
+    dom_sessions = Counter(d for d in row_dom.values() if d is not None)
+    quota: Counter = Counter({d: round(dom_sessions[d] / sessions * size) for d in dom_sessions})
+    diff = size - sum(quota.values())
+    if diff != 0 and dom_sessions:
+        quota[dom_sessions.most_common(1)[0][0]] += diff
+
+    images_dir = out_root / "images"
+    images_dir.mkdir(parents=True, exist_ok=True)
+    dedup: dict = {}          # 内嵌图像素哈希 → (相对路径, 文件哈希)
+    url_cache: dict = {}      # URL → 原始字节 | None
+    url_files: dict = {}      # URL → (相对路径, 文件哈希)
+    row_files: dict = {}      # row_idx → (相对路径, 文件哈希)
+
+    def group_ok(g: dict) -> bool:
+        """检查并导出组内所有会话的图片；任一会话失败则回滚本次新建文件后返回 False。"""
+        newly: list[tuple[int, str, bool]] = []
+
+        def rollback() -> None:
+            for _ri, rel, created in newly:
+                row_files.pop(_ri, None)
+                if not created:
+                    continue
+                p = images_dir / rel.split("/", 1)[1]
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+                for ph, (r, h) in list(dedup.items()):
+                    if r == rel:
+                        del dedup[ph]
+                for u, (r, h) in list(url_files.items()):
+                    if r == rel:
+                        del url_files[u]
+
+        for t in g["turns"]:
+            ri = t["row_idx"]
+            if ri in row_files:
+                continue
+            res = _export_clean_image(split, ri, images_dir, dedup, url_cache, url_files)
+            if res is None:
+                rollback()
+                return False
+            row_files[ri] = (res[0], res[1])
+            newly.append((ri, res[0], res[2]))
+        return True
+
+    def group_sessions(g: dict) -> int:
+        return len({t["row_idx"] for t in g["turns"]})
+
+    def group_dom(g: dict) -> str | None:
+        doms = Counter(row_dom.get(t["row_idx"]) for t in g["turns"])
+        doms.pop(None, None)
+        return doms.most_common(1)[0][0] if doms else None
+
+    selected: list[dict] = []
+    assigned: Counter = Counter()
+    total = 0
+    for g in group_list:  # 第一轮：按会话 domain 配额
+        if total >= size:
+            break
+        d = group_dom(g)
+        if d is None or assigned.get(d, 0) >= quota.get(d, 0):
+            continue
+        if not group_ok(g):
+            counts["image_unavailable_excluded"] += 1
+            continue
+        selected.append(g)
+        assigned[d] += group_sessions(g)
+        total += group_sessions(g)
+    for g in group_list:  # 第二轮：补抽（配额已满或图不可用的兜底）
+        if total >= size:
+            break
+        if g in selected:
+            continue
+        if not group_ok(g):
+            counts["image_unavailable_excluded"] += 1
+            continue
+        selected.append(g)
+        total += group_sessions(g)
+        d = group_dom(g)
+        if d is not None:
+            assigned[d] += group_sessions(g)
+    if total < size:
+        print(f"ERROR: only {total}/{size} complete sessions with readable images", file=sys.stderr)
+        return 2
+
+    # ---------- 写 manifest（会话内按轮次顺序；先最终写出，再算原字节 SHA256） ----------
+    samples = []
+    for g in selected:
+        for t in sorted(g["turns"], key=lambda x: (x["session_id"], x["turn_index"])):
+            rel, h = row_files[t["row_idx"]]
+            samples.append({
+                "interaction_id": t["final_id"],
+                "session_id": t["session_id"],
+                "turn_index": int(t["turn_index"]),
+                "split": "eval",
+                "domain": t["domain"],
+                "query_category": t["query_category"],
+                "image_group_id": "img:" + h[:16],
+                "images": {"clean": {"image_path": rel, "image_sha256": h}},
+            })
+    samples.sort(key=lambda s: (s["session_id"], s["turn_index"]))
+    manifest = {
+        "schema_version": "m4.v1",
+        "classification": "official",
+        "dataset_id": cfg["dataset_id"],
+        "revision": cfg["revision"],
+        "samples": samples,
+    }
+    role_dir = out_root / "multi_eval"
+    role_dir.mkdir(parents=True, exist_ok=True)
+    manifest_bytes = _stable_bytes(manifest)
+    manifest_sha = sha256_hex(manifest_bytes)
+    (role_dir / "manifest.json").write_bytes(manifest_bytes)
+
+    # ---------- 写 questions / answers（m4.v1） ----------
+    turn_by_id = {t["final_id"]: t for g in selected for t in g["turns"]}
+    with open(role_dir / "questions.jsonl", "wb") as fq, \
+         open(role_dir / "answers.jsonl", "wb") as fa:
+        for s in samples:
+            iid = s["interaction_id"]
+            base = {"schema_version": "m4.v1", "manifest_sha256": manifest_sha,
+                    "interaction_id": iid, "session_id": s["session_id"],
+                    "turn_index": s["turn_index"], "split": "eval"}
+            fq.write(_jsonl_bytes({**base, "domain": s["domain"],
+                                   "query_category": s["query_category"],
+                                   "query": turn_by_id[iid]["query"]}))
+            fa.write(_jsonl_bytes({**base, "domain": s["domain"],
+                                   "query_category": s["query_category"],
+                                   "answer": turn_by_id[iid]["ground_truth"]}))
+
+    sel_rows = {t["row_idx"] for g in selected for t in g["turns"]}
+    n_embedded = sum(1 for ri in sel_rows if rows_info[ri]["image_hash"] is not None)
+    n_external = len(sel_rows) - n_embedded
+    print(json.dumps({
+        "role": "multi_eval",
+        "size_requested_sessions": size,
+        "sessions_actual": len(sel_rows),
+        "turns_actual": len(samples),
         "manifest_sha256": manifest_sha,
         "image_root": "data/processed/m4",
         "images_dir": str(images_dir),
