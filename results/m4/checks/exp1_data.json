@@ -1,0 +1,43 @@
+{
+  "schema_version": "m4.v1",
+  "checked_at_utc": "2026-11-30T14:14:26.611558+00:00",
+  "valid": true,
+  "formal_ready": false,
+  "structural_handoff_complete": false,
+  "errors": [],
+  "warnings": [
+    {
+      "code": "partial",
+      "detail": "Only supplied stages checked; remaining stages await handoff."
+    }
+  ],
+  "missing_stages": [
+    "evidence",
+    "requests",
+    "predictions",
+    "scores"
+  ],
+  "counts": {
+    "data": {
+      "questions": 100,
+      "sessions": 100,
+      "expected_condition_rows": 300
+    }
+  },
+  "input_files_sha256": {
+    "data\\processed\\m4\\single_eval\\manifest.json": "f2d11f1862f898489c18faf62ef1a98dd7622a8271779aad4e0776fa154c5397",
+    "experiments\\m4\\conditions.json": "ebd1bdaddf81fecedba4630c928b8c56cf95a77bff5febdaff2e4de0b7bde2fb",
+    "data\\processed\\m4\\single_eval\\questions.jsonl": "b2b5ce299f227c8002dcc3bae401fe1f579f8737b97e6e01c220493147596c28",
+    "data\\processed\\m4\\single_eval\\answers.jsonl": "03204e893e8e20c653f4cf0ae87da238383788bc0e2ba1ccf19558a929bc94cf"
+  },
+  "unverified_checks": [
+    "Dataset/index/provider provenance and real API transmission require source records.",
+    "Image hashes check bytes; full image decoding remains B/C/D's responsibility.",
+    "Summary semantic fidelity, judge correctness and tokenizer truncation require D/E checks.",
+    "Formal configuration freeze and development-only parameter choice need the freeze record.",
+    "History/summary prompt templates and actual provider transmission need D's adapter audit.",
+    "Adaptive quality values must be traced back to B's measured images; this checker verifies declared values and quotas.",
+    "No --plan supplied; uniform rendered user prompt and frozen generation-config values unverified."
+  ],
+  "technical_failures": 0
+}
