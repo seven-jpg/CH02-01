@@ -212,10 +212,20 @@ def select_dev_condition(rows: list[dict], *, expected_ids: list[str]) -> dict:
             "rule": "highest truthfulness; lowest wrong rate; prefer vision_web_none"}
 
 
-def snapshot(plan_path: Path, conditions_path: Path, manifests: dict[str, Path], experiments: list[str]) -> dict:
+def snapshot(plan_path: Path, conditions_path: Path, manifests: dict[str, Path], experiments: list[str],
+             *, generation_inputs: dict[str, Path] | None = None) -> dict:
     plan, conditions = load_json(plan_path), load_json(conditions_path)
     report = plan_report(plan, conditions, experiments)
-    _require(report["settings_complete"], "Settings are pending; run check and obtain the listed team inputs first")
+    pending = report["pending_settings"]
+    if generation_inputs is not None:
+        _require(len(experiments) == 1 and experiments[0] in {"exp1", "exp2", "exp3"}
+                 and set(generation_inputs) == {"questions", "evidence"},
+                 "A generation snapshot requires one of exp1, exp2 or exp3, questions and evidence")
+        pending = [item for item in pending if not item["field"].startswith("evaluation.")]
+        if experiments == ["exp3"]:
+            # Only the new text condition runs here; history outputs come from exp2.
+            pending = [item for item in pending if not item["field"].startswith("history.")]
+    _require(not pending, "Settings are pending; run check and obtain the listed team inputs first")
     _require(set(manifests) == set(report["required_manifest_roles"]), "Bind exactly the selected experiments' required manifest roles")
     bound = {}
     groups: dict[tuple[str, str], set[str]] = {}
@@ -246,10 +256,15 @@ def snapshot(plan_path: Path, conditions_path: Path, manifests: dict[str, Path],
     _require(all(len(splits) == 1 for splits in groups.values()), "Bound manifests leak IDs/sessions/images across dev and eval")
     if "exp6" in experiments:
         _require(bound["quality_dev"]["file_sha256"] == plan["adaptive"]["quality_dev_manifest_sha256"], "Adaptive thresholds were calibrated on a different dev manifest")
-    return {"schema_version": "m4.v1", "record_type": "configuration_snapshot",
+    result = {"schema_version": "m4.v1", "record_type": "configuration_snapshot",
             "created_at_utc": datetime.now(timezone.utc).isoformat(), "selected_experiments": experiments,
             "configuration_frozen": True, "data_and_run_acceptance_complete": False,
             "scope": "Binds settings and supplied manifest bytes only; use check_m4_artifacts on actual data, source requests and results before acceptance.",
             "plan": plan, "conditions": conditions,
             "plan_file_sha256": file_sha256(plan_path), "conditions_file_sha256": file_sha256(conditions_path),
             "plan_sha256": config_sha256(plan), "conditions_sha256": config_sha256(conditions), "manifests": bound}
+    if generation_inputs is not None:
+        result.update(record_type="generation_snapshot", configuration_frozen=False,
+                      generation_frozen=True, scope="Binds generation settings, conditions and data. Evaluation remains separate.",
+                      generation_inputs={name: file_sha256(path) for name, path in generation_inputs.items()})
+    return result

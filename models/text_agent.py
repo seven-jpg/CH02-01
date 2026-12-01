@@ -1,12 +1,9 @@
-"""Small, text-only adapters for NVIDIA NIM and Cloudflare Workers AI.
-
-The adapter deliberately accepts only audited chat messages. It never receives
-answers, images, image URLs, OCR, captions, full_query, or conversation history.
-"""
+"""Chat request transport shared by the M3 and M4 generation entry points."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import isfinite
 import os
 import time
 from typing import Any
@@ -28,6 +25,9 @@ class GenerationResult:
     response: str
     input_tokens: int | None
     output_tokens: int | None
+    response_id: str | None = None
+    response_model: str | None = None
+    neurons: float | None = None
 
 
 def _token_count(usage: Any, *names: str) -> int | None:
@@ -61,6 +61,8 @@ class TextAgent:
         if not self.model:
             raise ValueError("model must be nonempty")
         self.endpoint = str(config.get("endpoint", "")).strip() or self._default_endpoint()
+        if self.provider == "cloudflare":
+            self.endpoint = self.endpoint.replace("{account_id}", os.environ.get("CLOUDFLARE_ACCOUNT_ID", ""))
         self.timeout_s = float(config.get("timeout_s", 120))
         self.temperature = config.get("temperature", 0)
         self.top_p = config.get("top_p", 1)
@@ -79,7 +81,7 @@ class TextAgent:
             return bool(os.environ.get("NVIDIA_API_KEY"))
         return bool(os.environ.get("CLOUDFLARE_ACCOUNT_ID")) and bool(os.environ.get("CLOUDFLARE_API_TOKEN"))
 
-    def public_request(self, messages: list[dict[str, str]]) -> dict[str, Any]:
+    def public_request(self, messages: list[dict[str, Any]]) -> dict[str, Any]:
         """Return the provider payload without credentials or network access."""
         payload: dict[str, Any] = {
             "model": self.model,
@@ -91,9 +93,12 @@ class TextAgent:
         if self.seed is not None:
             payload["seed"] = self.seed
         if self.provider == "cloudflare":
-            return {"messages": messages, "max_tokens": self.max_tokens,
-                    "temperature": self.temperature, "top_p": self.top_p,
-                    **({"seed": self.seed} if self.seed is not None else {})}
+            payload.pop("model")
+            content = messages[-1].get("content") if messages else None
+            if isinstance(content, list):
+                text, image = content
+                payload["messages"] = [*messages[:-1], {**messages[-1], "content": text["text"]}]
+                payload["image"] = image["image_url"]["url"]
         return payload
 
     def _headers(self) -> dict[str, str]:
@@ -107,7 +112,7 @@ class TextAgent:
             raise GenerationError("missing_cloudflare_credentials", retryable=False)
         return {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 
-    def generate(self, messages: list[dict[str, str]]) -> GenerationResult:
+    def generate(self, messages: list[dict[str, Any]]) -> GenerationResult:
         payload = self.public_request(messages)
         try:
             response = self.session.post(self.endpoint, headers=self._headers(), json=payload,
@@ -124,6 +129,10 @@ class TextAgent:
         except ValueError as exc:
             raise GenerationError("invalid_json_response") from exc
         if status >= 400:
+            errors = data.get("errors") if isinstance(data, dict) else None
+            if (self.provider == "cloudflare" and status == 403 and isinstance(errors, list)
+                    and any(isinstance(item, dict) and item.get("code") == 5016 for item in errors)):
+                raise GenerationError("cloudflare_model_license_required", retryable=False)
             raise GenerationError(f"http_{status}", retryable=(status == 429 or status >= 500))
         if not isinstance(data, dict):
             raise GenerationError("invalid_response_schema")
@@ -138,13 +147,19 @@ class TextAgent:
             usage = result.get("usage")
             if text is None:
                 text = _choice_text(result.get("choices"))
+            elif type(text) is int or (type(text) is float and isfinite(text)):
+                text = str(text)
         if not isinstance(text, str) or not text.strip():
             raise GenerationError("empty_response")
+        neurons = usage.get("neurons") if isinstance(usage, dict) else None
         return GenerationResult(text.strip(), _token_count(usage, "prompt_tokens", "input_tokens"),
-                                _token_count(usage, "completion_tokens", "output_tokens"))
+                                _token_count(usage, "completion_tokens", "output_tokens"),
+                                data.get("id") if isinstance(data.get("id"), str) else None,
+                                data.get("model") if isinstance(data.get("model"), str) else None,
+                                neurons if type(neurons) in (int, float) and neurons >= 0 else None)
 
 
-def retry_generate(agent: TextAgent, messages: list[dict[str, str]], *, max_retries: int,
+def retry_generate(agent: TextAgent, messages: list[dict[str, Any]], *, max_retries: int,
                    backoff_s: float) -> tuple[GenerationResult | None, str | None, int]:
     """Call at most max_retries+1 times; return result, error code, retry count."""
     retries = 0

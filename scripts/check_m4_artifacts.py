@@ -150,11 +150,11 @@ class Checker:
         if any(len(splits) > 1 for splits in groups.values()):
             raise ContractError("Development/evaluation leakage by ID, session or image group/hash")
 
-    def initialize(self):
+    def initialize(self, *, conditions_config=None):
         self.manifest = self.read(self.args.manifest)
         self.manifest_hash = file_sha256(self.args.manifest)
         self.samples = self.validate_manifest(self.manifest)
-        config = self.read(self.args.conditions)
+        config = self.read(self.args.conditions) if conditions_config is None else conditions_config
         if self.args.plan:
             self.plan = self.read(self.args.plan)
             if not isinstance(self.plan, dict) or self.plan.get("schema_version") != SCHEMA_VERSION or not isinstance(self.plan.get("generation"), dict):

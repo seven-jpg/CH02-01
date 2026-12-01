@@ -25,13 +25,15 @@ def rows(path: Path) -> list[dict]:
 
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(description=__doc__)
-    result.add_argument("command", choices=["check", "workload", "calibrate-quality", "select-domain", "snapshot"])
+    result.add_argument("command", choices=["check", "workload", "calibrate-quality", "select-domain", "snapshot", "snapshot-generation"])
     result.add_argument("--plan", type=Path, default=ROOT / "experiments/m4/plan.json")
     result.add_argument("--conditions", type=Path, default=ROOT / "experiments/m4/conditions.json")
     result.add_argument("--experiment", action="append", choices=[f"exp{i}" for i in range(1, 7)])
     result.add_argument("--manifest", action="append", default=[], metavar="ROLE=PATH")
     result.add_argument("--quality", type=Path)
     result.add_argument("--scores", type=Path)
+    result.add_argument("--questions", type=Path)
+    result.add_argument("--evidence", type=Path)
     result.add_argument("--turns", type=int, help="Actual total turns in selected complete multi-turn sessions")
     result.add_argument("--output", type=Path, help="Write a new JSON file; never overwrite existing output")
     return result
@@ -94,7 +96,13 @@ def main(argv: list[str] | None = None) -> int:
         else:
             if args.output is None or not args.experiment:
                 raise ContractError("snapshot requires --output and at least one --experiment")
-            result = snapshot(args.plan, args.conditions, manifests, args.experiment)
+            generation_inputs = None
+            if args.command == "snapshot-generation":
+                if args.questions is None or args.evidence is None:
+                    raise ContractError("snapshot-generation requires --questions and --evidence")
+                generation_inputs = {"questions": args.questions, "evidence": args.evidence}
+            result = snapshot(args.plan, args.conditions, manifests, args.experiment,
+                              generation_inputs=generation_inputs)
         output = json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
         if args.output:
             args.output.parent.mkdir(parents=True, exist_ok=True)

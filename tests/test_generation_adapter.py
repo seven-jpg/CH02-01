@@ -66,6 +66,20 @@ class GenerationAdapterTests(unittest.TestCase):
                 self.assertEqual("invalid_response_schema", code)
                 self.assertEqual(0, retries)
 
+    def test_cloudflare_numeric_answers_are_preserved_as_text(self):
+        session = Mock()
+        session.post.return_value.status_code = 200
+        agent = TextAgent({"provider": "cloudflare", "model": "synthetic-model"}, session=session)
+        with patch.dict("os.environ", {"CLOUDFLARE_ACCOUNT_ID": "synthetic-account",
+                                       "CLOUDFLARE_API_TOKEN": "synthetic-test-key"}):
+            for value, expected in ((0, "0"), (-8, "-8"), (2.5, "2.5")):
+                with self.subTest(value=value):
+                    session.post.return_value.json.return_value = {"result": {"response": value}}
+                    self.assertEqual(expected, agent.generate([]).response)
+            session.post.return_value.json.return_value = {"result": {"response": False}}
+            with self.assertRaisesRegex(GenerationError, "empty_response"):
+                agent.generate([])
+
     def test_malformed_cloudflare_choices_are_technical_failures(self):
         results = [None, "unexpected", {"choices": []}, {"choices": None},
                    {"choices": [None]}, {"choices": [{"message": None}]}]

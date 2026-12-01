@@ -26,6 +26,7 @@ class M4PlanTests(unittest.TestCase):
         self.assertIn("adaptive.brightness_threshold", {x["field"] for x in result["pending_settings"]})
 
     def test_exp1_need_not_wait_for_later_experiment_settings(self):
+        self.plan["generation"]["model"] = None
         fields = {x["field"] for x in plan_report(self.plan, self.conditions, ["exp1"])["pending_settings"]}
         self.assertNotIn("adaptive.brightness_threshold", fields)
         self.assertNotIn("cross_domain.source_domain", fields)
@@ -162,6 +163,46 @@ class M4PlanTests(unittest.TestCase):
             self.assertTrue(result["configuration_frozen"])
             self.assertFalse(result["data_and_run_acceptance_complete"])
 
+    def test_exp1_generation_snapshot_binds_inputs_while_judge_is_pending(self):
+        conditions_path = ROOT / "experiments/m4/conditions.json"
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            path, manifests = self.write_snapshot_inputs(directory)
+            self.plan["evaluation"]["judge_config_sha256"] = None
+            path.write_text(json.dumps(self.plan), encoding="utf-8")
+            roles = {"single_eval": manifests["robust_eval"]}
+            inputs = {name: directory / (name + ".jsonl") for name in ("questions", "evidence")}
+            for name, source in inputs.items():
+                source.write_text(json.dumps({"fixture": name}) + "\n", encoding="utf-8")
+
+            with self.assertRaisesRegex(ContractError, "Settings are pending"):
+                snapshot(path, conditions_path, roles, ["exp1"])
+            result = snapshot(path, conditions_path, roles, ["exp1"], generation_inputs=inputs)
+            self.assertEqual("generation_snapshot", result["record_type"])
+            self.assertTrue(result["generation_frozen"])
+            self.assertFalse(result["configuration_frozen"])
+            self.assertEqual({name: file_sha256(source) for name, source in inputs.items()},
+                             result["generation_inputs"])
+
+    def test_exp3_new_generation_does_not_require_exp2_history_settings(self):
+        conditions_path = ROOT / "experiments/m4/conditions.json"
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            path, manifests = self.write_snapshot_inputs(directory)
+            self.plan["history"].update(max_input_tokens=None, token_counter_id=None)
+            self.plan["evaluation"]["judge_config_sha256"] = None
+            path.write_text(json.dumps(self.plan), encoding="utf-8")
+            roles = {"multi_eval": manifests["robust_eval"]}
+            inputs = {name: directory / (name + ".jsonl") for name in ("questions", "evidence")}
+            for source in inputs.values():
+                source.write_text("{}\n", encoding="utf-8")
+
+            with self.assertRaisesRegex(ContractError, "Settings are pending"):
+                snapshot(path, conditions_path, roles, ["exp2"], generation_inputs=inputs)
+            result = snapshot(path, conditions_path, roles, ["exp3"], generation_inputs=inputs)
+            self.assertEqual(["exp3"], result["selected_experiments"])
+            self.assertTrue(result["generation_frozen"])
+
     def test_snapshot_rejects_wrong_role_split_and_image_leakage(self):
         for mutation in ("wrong_split", "overlap"):
             with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as folder:
@@ -178,12 +219,12 @@ class M4PlanTests(unittest.TestCase):
     def test_cli_reports_pending_and_refuses_overwrite(self):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder) / "report.json"
-            args = [sys.executable, str(ROOT / "scripts/m4_plan.py"), "check", "--output", str(output)]
-            first = subprocess.run(args, capture_output=True, text=True)
+            args = [sys.executable, "-X", "utf8", str(ROOT / "scripts/m4_plan.py"), "check", "--output", str(output)]
+            first = subprocess.run(args, capture_output=True, encoding="utf-8")
             self.assertEqual(0, first.returncode, first.stderr)
             self.assertFalse(json.loads(output.read_text(encoding="utf-8"))["settings_complete"])
             original = output.read_bytes()
-            second = subprocess.run(args, capture_output=True, text=True)
+            second = subprocess.run(args, capture_output=True, encoding="utf-8")
             self.assertEqual(1, second.returncode)
             self.assertEqual(original, output.read_bytes())
 
