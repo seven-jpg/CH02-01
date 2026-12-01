@@ -66,7 +66,7 @@ python scripts/check_m4_artifacts.py --manifest data/processed/m4/robust_eval/ma
 本包使用了两个新变体名，需要组长在以下两处同步（B 已在本地改过 contracts，组长远端修改后全组生效）：
 
 1. `src/contracts/m4.py` 的 `IMAGE_VARIANTS`：加入 `blur_strong`、`low_light_strong`（验收器的 `--variant` choices 自动跟随该常量，无需另改）
-2. `experiments/m4/plan.json`：`perturbations` 段参数更新（motion_blur L=5/15、low_light 0.58/0.25）、exp4 与 exp6 两处的 `variants` 列表同步加两个新名
+2. `experiments/m4/plan.json`：`perturbations` 段参数更新（motion_blur L=5/21、low_light 0.58/0.25）、exp4 与 exp6 两处的 `variants` 列表同步加两个新名
 
 ## 已知限制
 
