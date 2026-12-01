@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Score M4 experiments 1–3 with a shared, resumable judge ledger."""
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
+from importlib.metadata import version
+import json
+import os
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from scripts.evaluate import exclusive
+from src.contracts.m4 import (
+    ContractError, SCHEMA_VERSION, canonical_json, config_sha256, file_sha256, load_json, read_jsonl,
+    query_sha256, row_key,
+)
+from src.evaluation.m4 import Handoff, relative, score_row, verify_scores
+from src.evaluation.score import Judge, load_tokenizer, local_settings, validate_config, write_new
+
+
+OUTPUT_FILES = ("scores.jsonl", "judge_requests.jsonl")
+PAID_IDENTITY = "paid_run_identity.json"
+RECOVERY_HINT = "Rebuild offline with the same judge ledger and a fresh --output-dir"
+
+
+def parser():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--experiment", required=True, choices=("exp1", "exp2", "exp3"))
+    for name in ("run-dir", "snapshot", "cache"):
+        p.add_argument("--" + name, required=True, type=Path)
+    p.add_argument("--data-root", type=Path, default=Path("data/processed/m4"))
+    p.add_argument("--config", type=Path, default=Path("experiments/m3/evaluation_4096.json"))
+    p.add_argument("--source-run-dir", type=Path)
+    p.add_argument("--output-dir", type=Path, help="Defaults to E_evaluation in the run directory")
+    p.add_argument("--preflight", action="store_true")
+    p.add_argument("--allow-paid-api", action="store_true")
+    p.add_argument("--max-api-requests", type=int, help="Cumulative cap for this shared ledger")
+    p.add_argument("--workers", type=int, choices=range(1, 9), default=1)
+    p.add_argument("--retry-invalid", action="store_true",
+                   help="Once per key, retry a previously received response with invalid format")
+    p.add_argument("--finalize-incomplete", action="store_true",
+                   help="Export remaining unresolved judge inputs as technical failures")
+    return p
+
+
+def source_scores(handoff, config, settings, tokenizer):
+    source = handoff.source_run_dir / "E_evaluation"
+    meta = load_json(source / "evaluation.json")
+    digest = config_sha256(config)
+    if (meta["experiment_id"] != "exp2" or meta["evaluation_config_sha256"] != digest
+            or meta["source_generation_run_id"] != handoff.source_run_dir.name):
+        raise ContractError("Source scores have a different experiment, run or evaluation method")
+    for field in ("manifest", "questions", "answers"):
+        if meta["inputs"][field]["sha256"] != handoff.hashes[field]:
+            raise ContractError(f"Source scores use a different {field} file")
+    for field in ("predictions", "requests", "evidence", "summaries"):
+        if meta["inputs"][field]["sha256"] != handoff.hashes["source_" + field]:
+            raise ContractError(f"Source scores use different {field}")
+    for name in ("scores.jsonl", "judge_requests.jsonl"):
+        if file_sha256(source / name) != meta["outputs_sha256"][name]:
+            raise ContractError(f"Source scoring output hash mismatch: {name}")
+    predictions = {key: handoff.checker.rows["predictions"][key] for key in handoff.reuse}
+    prepared, pending = handoff.prepare(config, tokenizer, predictions)
+    original = read_jsonl(source / "scores.jsonl")
+    indexed = {row_key(row): row for row in original}
+    if len(indexed) != len(original):
+        raise ContractError("Duplicate source score keys")
+    verify_scores(handoff, indexed, prepared, digest, meta["run_id"],
+                  Judge(config, settings, source / "judge_requests.jsonl", "replay"))
+    for name in ("evaluation.json", "scores.jsonl", "judge_requests.jsonl"):
+        path = source / name
+        handoff.paths["source_" + name] = path
+        handoff.hashes["source_" + name] = file_sha256(path)
+    return indexed, pending.keys()
+
+
+def emit(path, value, *, lines=False):
+    if path.exists():
+        current = read_jsonl(path) if lines else load_json(path)
+        if canonical_json(current) != canonical_json(value):
+            raise ContractError(f"Existing output differs: {path.name}")
+    else:
+        write_new(path, value, jsonl=lines)
+
+
+def input_provenance(handoff, output):
+    inputs = {}
+    for name, path in handoff.paths.items():
+        entry = {"sha256": handoff.hashes[name]}
+        try:
+            entry["path"] = relative(path, output)
+        except ValueError:
+            try:
+                entry["path"] = relative(path, ROOT)
+            except ValueError:
+                raise ContractError(
+                    "Inputs must share a volume with the output directory or repository"
+                ) from None
+            entry["path_base"] = "repository"
+        inputs[name] = entry
+    return inputs
+
+
+def ledger_location_sha256(cache, output):
+    try:
+        location = "relative:" + relative(cache, output)
+    except ValueError:
+        # Windows cannot express a relative path across volumes.
+        location = str(cache)
+    return query_sha256(os.path.normcase(location))
+
+
+def execute(args):
+    if (args.allow_paid_api != (args.max_api_requests is not None)
+            or (args.max_api_requests is not None and args.max_api_requests <= 0)):
+        raise ContractError("Paid API requires --allow-paid-api and a positive cumulative --max-api-requests")
+    if args.preflight and (args.allow_paid_api or args.finalize_incomplete):
+        raise ContractError("Preflight is offline and writes no scores")
+    config = load_json(args.config)
+    validate_config(config)
+    config_hash = config_sha256(config)
+    settings = local_settings(config)
+    tokenizer = load_tokenizer(settings)
+    handoff = Handoff(args.experiment, args.run_dir, args.snapshot, args.data_root, args.source_run_dir)
+    planned = handoff.plan["evaluation"]
+    for plan_key, config_key in (("response_max_tokens", "response_max_tokens"),
+                                 ("response_tokenizer", "response_tokenizer"),
+                                 ("judge_provider", "judge_provider"), ("judge_model", "judge_model")):
+        if planned.get(plan_key) not in (None, config[config_key]):
+            raise ContractError(f"Judge method differs from the plan for {plan_key}")
+    if planned.get("judge_config_sha256") not in (None, config_hash):
+        raise ContractError("Judge method differs from the planned evaluation config hash")
+    prepared, pending = handoff.prepare(config, tokenizer)
+    original, source_keys = ({}, set())
+    if handoff.reuse and not args.preflight:
+        original, source_keys = source_scores(handoff, config, settings, tokenizer)
+    output = (args.output_dir or args.run_dir / "E_evaluation").resolve()
+    cache = args.cache.resolve()
+    output_lock = (output / "evaluation.lock").resolve()
+    identity_path = output / PAID_IDENTITY
+    cache_lock = cache.with_name(cache.name + ".lock").resolve()
+    inputs = input_provenance(handoff, output) if not args.preflight else {}
+    protected = {path.resolve() for path in handoff.paths.values()}
+    protected.update((args.config.resolve(), (ROOT / ".env").resolve(),
+                      (ROOT / settings["RESPONSE_TOKENIZER_PATH"]).resolve()))
+    if not args.preflight and (output_lock in protected or output_lock == cache):
+        raise ContractError("The output lock must be separate from the evaluation inputs and judge ledger")
+    if args.allow_paid_api:
+        published_audit = (cache.name == "judge_requests.jsonl"
+                           and (cache.parent / "evaluation.json").is_file())
+        if (cache.parent == output or cache in protected or published_audit
+                or cache_lock in protected or cache_lock == output_lock
+                or identity_path.resolve() in (cache, cache_lock)):
+            raise ContractError("Use a local judge ledger separate from the handoff files and output directory")
+    with ExitStack() as locks:
+        existing = set()
+        published = False
+        metadata_path = output / "evaluation.json"
+        if not args.preflight:
+            locks.enter_context(exclusive(output_lock))
+            existing = {name for name in OUTPUT_FILES if (output / name).exists()}
+            published = metadata_path.exists()
+            if published:
+                if args.allow_paid_api:
+                    raise ContractError(f"Paid calls require a run without an existing evaluation.json. {RECOVERY_HINT}")
+                if existing != set(OUTPUT_FILES):
+                    raise ContractError(f"The published evaluation is missing scoring files. {RECOVERY_HINT}")
+        if args.allow_paid_api:
+            locks.enter_context(exclusive(cache_lock))
+            identity = {
+                "experiment_id": args.experiment, "source_generation_run_id": args.run_dir.name,
+                "evaluation_config_sha256": config_hash, "input_sha256": handoff.hashes,
+                "ledger_location_sha256": ledger_location_sha256(cache, output),
+            }
+            if identity_path.exists():
+                if load_json(identity_path) != identity:
+                    raise ContractError("Paid resume requires the original judge ledger and evaluation inputs")
+                if not cache.is_file():
+                    raise ContractError("The original judge ledger is missing; restore it before paid resume")
+        recovering = bool(existing) and not published
+        can_pay = args.allow_paid_api and not recovering
+        judge = Judge(config, settings, cache, "m4-exp1-3", allow_paid=can_pay,
+                      max_requests=args.max_api_requests)
+        if args.allow_paid_api and any(
+            event.get("run_id") != judge.run_id or event.get("evaluation_config_sha256") != config_hash
+            for event in judge.events
+        ):
+            raise ContractError("The paid ledger must belong to this M4 evaluation and method")
+        eligible = [key for key in pending if judge.cached(key, retry_invalid=args.retry_invalid) is None]
+        rules = Counter(item[2] for item in prepared.values())
+        preflight = {"experiment": args.experiment, "predictions": len(prepared),
+                     "reused_score_rows": len(handoff.reuse), "scoring_methods": dict(rules),
+                     "unique_judge_inputs": len(pending), "new_requests_needed": len(eligible),
+                     "cached_successes": sum("verdict" in (judge.cached(key) or {}) for key in pending),
+                     "requests_started_in_ledger": judge.used}
+        print(json.dumps(preflight, ensure_ascii=False), flush=True)
+        if args.preflight:
+            return 0
+        to_send = eligible[:max(args.max_api_requests - judge.used, 0)] if can_pay else []
+        if to_send:
+            if not identity_path.exists():
+                if not cache.exists():
+                    write_new(cache, [], jsonl=True)
+                write_new(identity_path, identity)
+            with ThreadPoolExecutor(max_workers=args.workers) as pool:
+                for _ in pool.map(
+                    lambda key: judge.evaluate(key, pending[key], retry_invalid=args.retry_invalid,
+                                               continue_on_invalid=True),
+                    to_send,
+                ):
+                    pass
+        results = {key: judge.cached(key) for key in pending}
+        unresolved = sum("verdict" not in (result or {}) for result in results.values())
+        print(json.dumps({"requests_started_in_ledger": judge.used, "unresolved_judge_inputs": unresolved,
+                          "stopped_after_request_error": judge.stopped}), flush=True)
+        if unresolved and not args.finalize_incomplete:
+            if recovering:
+                raise ContractError(f"Partial export has unresolved judge inputs. {RECOVERY_HINT}")
+            return 2
+        run_id = f"e-{args.run_dir.name}-{config['max_tokens']}-v1"
+        rows = {key: score_row(handoff.new_predictions[key], item, config_hash, run_id, results.get(item[3]))
+                for key, item in prepared.items()}
+        for key, row in original.items():
+            rows[key] = {**row, "run_id": run_id,
+                         "reused_from": {**handoff.reuse[key], "run_id": row["run_id"],
+                                         "source_generation_run_id": row["source_generation_run_id"]}}
+        checker = handoff.checker
+        checker.rows["scores"] = rows
+        checker.check_scores()
+        events = [event for event in judge.events if event.get("key") in pending]
+        attempts = [event for event in events if event["event"] == "started" and event["key"] not in source_keys]
+        terminal = [event for event in events if event["event"] in ("completed", "failed")
+                    and event["key"] not in source_keys]
+        tokens = [event.get("usage", {}).get("total_tokens") if event.get("usage") else None
+                  for event in terminal]
+        payloads = {"scores.jsonl": [rows[key] for key in sorted(rows)], "judge_requests.jsonl": events}
+        # Verify every surviving file before creating any missing files.
+        for name in OUTPUT_FILES:
+            if name in existing:
+                try:
+                    emit(output / name, payloads[name], lines=True)
+                except ContractError as exc:
+                    raise ContractError(f"Cannot verify existing {name}. {RECOVERY_HINT}") from exc
+        for name in OUTPUT_FILES:
+            if name not in existing:
+                write_new(output / name, payloads[name], jsonl=True)
+        meta = {
+            "schema_version": SCHEMA_VERSION, "experiment_id": args.experiment, "run_id": run_id,
+            "source_generation_run_id": args.run_dir.name, "evaluation_config_sha256": config_hash,
+            "evaluation_config": config,
+            "runtime_versions": {name: version(name) for name in ("tokenizers", "openai", "python-dotenv")},
+            "source_code_sha256": {name: file_sha256(ROOT / name) for name in
+                                   ("scripts/evaluate_m4.py", "scripts/evaluate.py", "src/contracts/m4.py",
+                                    "src/evaluation/m4.py", "src/evaluation/score.py")},
+            "inputs": inputs,
+            "outputs_sha256": {name: file_sha256(output / name) for name in OUTPUT_FILES},
+            "counts": {"expected": len(rows), "reused": len(original),
+                       "scoring_status": dict(Counter(row["status"] for row in rows.values()))},
+            "judge_usage": {"new_attempts": len(attempts),
+                            "completed_responses": sum(event["event"] == "completed" for event in terminal),
+                            "failed_responses": sum(event["event"] == "failed" for event in terminal),
+                            "responses_with_known_tokens": sum(value is not None for value in tokens),
+                            "known_total_tokens": sum(value for value in tokens if value is not None)},
+        }
+        # Publish the completion marker only once scores and their audit are present.
+        try:
+            emit(metadata_path, meta)
+        except ContractError as exc:
+            raise ContractError(f"Cannot verify existing evaluation.json. {RECOVERY_HINT}") from exc
+        return 2 if any(row["status"] != "ok" for row in rows.values()) else 0
+
+
+def main():
+    try:
+        return execute(parser().parse_args())
+    except (ContractError, OSError, KeyError, TypeError, ValueError, StopIteration) as exc:
+        print(f"Evaluation stopped: {exc if isinstance(exc, ContractError) else type(exc).__name__}",
+              file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

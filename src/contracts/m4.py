@@ -65,9 +65,11 @@ def reference_fields(value: Any) -> bool:
 
 def read_jsonl(path: str | Path) -> list[dict[str, Any]]:
     try:
-        lines = Path(path).read_text(encoding="utf-8").splitlines()
+        text = Path(path).read_text(encoding="utf-8")
     except (OSError, UnicodeError) as exc:
         raise ContractError("JSONL file cannot be read as UTF-8") from exc
+    # Unicode separators inside JSON strings are data; only newlines delimit rows.
+    lines = text.removesuffix("\n").split("\n") if text else []
     result = []
     for number, line in enumerate(lines, 1):
         if not line.strip():

@@ -6,6 +6,7 @@ retained for inspection; this module never deletes or moves a file.
 from __future__ import annotations
 
 import ast
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
@@ -394,6 +395,29 @@ class EvaluationTests(unittest.TestCase):
         resumed = self.judge(allow_paid=True, max_requests=1)
         self.assertEqual("judge_request_limit", resumed.evaluate("b", []) ["error_code"])
 
+    def test_parallel_evaluation_reserves_budget_and_deduplicates_keys(self):
+        j = self.judge(allow_paid=True, max_requests=3)
+        keys = ["shared"] * 8 + [f"unique-{i}" for i in range(8)]
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            list(pool.map(lambda key: j.evaluate(key, []), keys))
+        starts = [event for event in read_rows(j.journal) if event["event"] == "started"]
+        self.assertEqual([1, 2, 3], [event["attempt_for_run"] for event in starts])
+        self.assertEqual(3, len({event["key"] for event in starts}))
+        self.assertEqual(3, self.fake_client.chat.completions.create.call_count)
+
+    def test_explicit_format_retry_does_not_resend_unconfirmed_attempt(self):
+        self.fake_client.chat.completions.create.side_effect = [
+            completion("", "length"), completion(), RuntimeError("unconfirmed"),
+        ]
+        j = self.judge(allow_paid=True, max_requests=10)
+        self.assertIn("error_code", j.evaluate("invalid", [], continue_on_invalid=True))
+        self.assertEqual("CORRECT", j.evaluate("invalid", [], retry_invalid=True)["verdict"])
+        self.assertIn("error_code", j.evaluate("unconfirmed", [], continue_on_invalid=True))
+        resumed = self.judge(allow_paid=True, max_requests=10)
+        self.assertEqual("judge_previous_attempt_requires_review",
+                         resumed.evaluate("unconfirmed", [], retry_invalid=True)["error_code"])
+        self.assertEqual(3, self.fake_client.chat.completions.create.call_count)
+
     def test_cache_reuses_input_but_invalidates_changed_method_or_data(self):
         key = cache_key("m", "i", "q", "a", "p", self.config)
         j = self.judge(allow_paid=True, max_requests=1)
@@ -437,6 +461,14 @@ class EvaluationTests(unittest.TestCase):
         result = j.evaluate("k", [])
         self.assertNotIn("synthetic-secret-marker", canonical_json(result))
         self.assertNotIn("synthetic-secret-marker", (self.directory / "cache.jsonl").read_text(encoding="utf-8"))
+
+    def test_judge_review_can_reopen_jsonl_with_unicode_line_separator(self):
+        self.fake_client.chat.completions.create.return_value = completion(
+            "Observation\u2028Rationale.\nResult: CORRECT"
+        )
+        judge = self.judge(allow_paid=True, max_requests=1)
+        response = judge.evaluate("unicode", [])
+        self.assertEqual(response["content"], self.judge().cached("unicode")["content"])
 
     def test_summary_zero_single_and_unequal_batches(self):
         empty = summary([], [], subset="smoke", baseline="B0", manifest="m")

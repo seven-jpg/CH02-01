@@ -12,6 +12,7 @@ import io
 import os
 from pathlib import Path
 import re
+from threading import Lock
 import time
 from typing import Any
 
@@ -138,11 +139,12 @@ def parse_result(content: str, finish_reason: str = "stop") -> str:
 
 def read_rows(path: Path) -> list[dict[str, Any]]:
     try:
-        lines = path.read_text(encoding="utf-8").splitlines()
+        text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeError):
         raise ContractError("JSONL file cannot be read as UTF-8") from None
     rows = []
-    for number, line in enumerate(lines, 1):
+    # JSONL is delimited by actual newlines, not Unicode separators in JSON strings.
+    for number, line in enumerate(text.removesuffix("\n").split("\n") if text else [], 1):
         if not line.strip():
             raise ContractError(f"Blank JSONL line {number}")
         row = parse_json(line)
@@ -184,7 +186,7 @@ def redact(value: Any, secrets: tuple[str, ...]) -> Any:
 
 
 class Judge:
-    """Sequential requests with SDK retries disabled and durable start-before-send logging.
+    """Requests with SDK retries disabled and durable start-before-send logging.
 
     The CLI holds an operating-system lock on the journal during evaluation.
     A crash releases that lock; unfinished request entries still block resending.
@@ -195,46 +197,60 @@ class Judge:
         self.config, self.settings, self.journal, self.run_id = config, settings, journal, run_id
         self.allow_paid, self.max_requests, self.client = allow_paid, max_requests, client
         self.events = read_rows(journal) if journal.exists() else []
+        self._by_key = {}
+        for event in self.events:
+            self._by_key.setdefault(event.get("key"), []).append(event)
+        self._lock = Lock()
+        self.config_hash = config_sha256(config)
         self.used = sum(e.get("event") == "started" and e.get("run_id") == run_id for e in self.events)
         self.stopped = False
 
-    def cached(self, key: str) -> dict[str, Any] | None:
-        matching = [event for event in self.events if event.get("key") == key]
+    def cached(self, key: str, *, retry_invalid: bool = False) -> dict[str, Any] | None:
+        matching = self._by_key.get(key, [])
         for event in reversed(matching):
             if event.get("event") == "completed":
-                if event.get("evaluation_config_sha256") != config_sha256(self.config):
+                if event.get("evaluation_config_sha256") != self.config_hash:
                     raise ContractError("Cache method mismatch")
                 if parse_result(event.get("content"), event.get("finish_reason")) != event.get("verdict"):
                     raise ContractError("Corrupt cached judge result")
                 return event
+        if retry_invalid and len(matching) == 2 and matching[-1].get("response_confirmed") is True:
+            if (matching[0]["event"], matching[-1]["event"]) == ("started", "failed"):
+                return None
         if matching:
             return {"error_code": "judge_previous_attempt_requires_review"}
         return None
 
-    def evaluate(self, key: str, request_messages: list[dict[str, str]]) -> dict[str, Any]:
-        existing = self.cached(key)
-        if existing:
-            return {**existing, "cache_hit": True}
-        if self.stopped:
-            return {"error_code": "judge_run_stopped"}
-        if not self.allow_paid or type(self.max_requests) is not int or self.max_requests < 1:
-            return {"error_code": "paid_api_disabled"}
-        if self.used >= self.max_requests:
-            return {"error_code": "judge_request_limit"}
-        if self.client is None:
-            if not self.settings["JUDGE_API_KEY"]:
-                raise ContractError("JUDGE_API_KEY is required only for an authorized paid run")
-            from openai import OpenAI
-            self.client = OpenAI(api_key=self.settings["JUDGE_API_KEY"], base_url=self.config["judge_base_url"],
-                                 max_retries=0, timeout=self.config["timeout_s"])
-        start = {"event": "started", "key": key, "run_id": self.run_id,
-                 "evaluation_config_sha256": config_sha256(self.config),
-                 "started_at": datetime.now(timezone.utc).isoformat(), "attempt_for_run": self.used + 1}
-        append_event(self.journal, start)
-        self.events.append(start)
-        self.used += 1
+    def _record(self, event: dict[str, Any]) -> None:
+        append_event(self.journal, event)
+        self.events.append(event)
+        self._by_key.setdefault(event["key"], []).append(event)
+
+    def evaluate(self, key: str, request_messages: list[dict[str, str]], *,
+                 retry_invalid: bool = False, continue_on_invalid: bool = False) -> dict[str, Any]:
+        with self._lock:
+            existing = self.cached(key, retry_invalid=retry_invalid)
+            if existing:
+                return {**existing, "cache_hit": True}
+            if self.stopped:
+                return {"error_code": "judge_run_stopped"}
+            if not self.allow_paid or type(self.max_requests) is not int or self.max_requests < 1:
+                return {"error_code": "paid_api_disabled"}
+            if self.used >= self.max_requests:
+                return {"error_code": "judge_request_limit"}
+            if self.client is None:
+                if not self.settings["JUDGE_API_KEY"]:
+                    raise ContractError("JUDGE_API_KEY is required only for an authorized paid run")
+                from openai import OpenAI
+                self.client = OpenAI(api_key=self.settings["JUDGE_API_KEY"], base_url=self.config["judge_base_url"],
+                                     max_retries=0, timeout=self.config["timeout_s"])
+            start = {"event": "started", "key": key, "run_id": self.run_id,
+                     "evaluation_config_sha256": self.config_hash,
+                     "started_at": datetime.now(timezone.utc).isoformat(), "attempt_for_run": self.used + 1}
+            self._record(start)
+            self.used += 1
         began = time.monotonic()
-        content, finish, usage = None, None, None
+        content, finish, usage, response = None, None, None, None
         try:
             response = self.client.chat.completions.create(model=self.config["judge_model"], messages=request_messages,
                       temperature=self.config["temperature"], max_tokens=self.config["max_tokens"])
@@ -251,10 +267,13 @@ class Judge:
             event = redact({**start, "event": "failed", "error_code": code,
                             "content": content, "finish_reason": finish, "usage": usage},
                            (self.settings["JUDGE_API_KEY"],))
-            self.stopped = True
+            if continue_on_invalid or retry_invalid:
+                event["response_confirmed"] = response is not None
         event.update(finished_at=datetime.now(timezone.utc).isoformat(), latency_ms=(time.monotonic() - began) * 1000)
-        append_event(self.journal, event)
-        self.events.append(event)
+        with self._lock:
+            if event["event"] == "failed" and not (continue_on_invalid and response is not None):
+                self.stopped = True
+            self._record(event)
         return {**event, "cache_hit": False}
 
 

@@ -1,0 +1,199 @@
+{
+  "schema_version": "m4.v1",
+  "checker": "scripts/check_m4_artifacts.py",
+  "checker_sha256": "8a56cecf3af2a4787fafb90d7bb22121a79ca39f6a3c51fb4591dda5e3c14fe7",
+  "score_replay": "scripts/analyze_m4.py",
+  "exp3_checked_scope": "Text-only rows plus the four source conditions from exp2; score replay verifies the complete D reuse map.",
+  "experiments": [
+    {
+      "experiment_id": "exp1",
+      "check_utc": "2026-12-01T11:21:04.383499+00:00",
+      "run_id": "e-exp1-k1-v1-4096-v1",
+      "valid": true,
+      "structural_handoff_complete": true,
+      "technical_failures": 0,
+      "counts": {
+        "data": {
+          "questions": 100,
+          "sessions": 100,
+          "expected_condition_rows": 300
+        },
+        "evidence": {
+          "rows": 300,
+          "statuses": {
+            "ok": 300
+          }
+        },
+        "requests": {
+          "rows": 300,
+          "statuses": {
+            "ok": 300
+          }
+        },
+        "predictions": {
+          "rows": 300,
+          "statuses": {
+            "ok": 300
+          }
+        },
+        "scores": {
+          "rows": 300,
+          "statuses": {
+            "ok": 300
+          }
+        }
+      },
+      "evaluation_config_sha256": "a4fc0fca0d099bd3800b7122a952216b8c82a51a7633cbb4fe983b9ab6e4a47f",
+      "reused_scores_verified": 0,
+      "artifacts": {
+        "evaluation.json": {
+          "path": "exp1/exp1-k1-v1/E_evaluation/evaluation.json",
+          "sha256": "cd29e303529c67b2df277e41eb00610710b43f638f32fbe5557a00a369e9c927"
+        },
+        "scores.jsonl": {
+          "path": "exp1/exp1-k1-v1/E_evaluation/scores.jsonl",
+          "sha256": "f0ff3dd8a05b32069c13769922e3727fcbeaf18c2f6cdda07947c894cebc74ea"
+        },
+        "judge_requests.jsonl": {
+          "path": "exp1/exp1-k1-v1/E_evaluation/judge_requests.jsonl",
+          "sha256": "bb10ee9930869cf1de754ee7e7b007c8d95979bbb430747f29bfaa2c421f8c08"
+        },
+        "analysis.json": {
+          "path": "exp1/exp1-k1-v1/E_evaluation/analysis.json",
+          "sha256": "af1996ec269119e922d4eb16f04c95dc00c7d98f5e7bab77da1004c70b7a9622"
+        },
+        "comparison.png": {
+          "path": "exp1/exp1-k1-v1/E_evaluation/comparison.png",
+          "sha256": "a6bf3c65b8bb87ffbc5c1c174b4ed474f50c4b19ca4ee9df13872fa36b690d6a"
+        }
+      }
+    },
+    {
+      "experiment_id": "exp2",
+      "check_utc": "2026-12-01T11:21:20.289045+00:00",
+      "run_id": "e-exp2-k1-v1-4096-v1",
+      "valid": true,
+      "structural_handoff_complete": true,
+      "technical_failures": 0,
+      "counts": {
+        "data": {
+          "questions": 138,
+          "sessions": 30,
+          "expected_condition_rows": 552
+        },
+        "evidence": {
+          "rows": 552,
+          "statuses": {
+            "ok": 552
+          }
+        },
+        "requests": {
+          "rows": 552,
+          "statuses": {
+            "ok": 552
+          }
+        },
+        "predictions": {
+          "rows": 552,
+          "statuses": {
+            "ok": 552
+          }
+        },
+        "scores": {
+          "rows": 552,
+          "statuses": {
+            "ok": 552
+          }
+        }
+      },
+      "evaluation_config_sha256": "a4fc0fca0d099bd3800b7122a952216b8c82a51a7633cbb4fe983b9ab6e4a47f",
+      "reused_scores_verified": 0,
+      "artifacts": {
+        "evaluation.json": {
+          "path": "exp2/exp2-k1-v1/E_evaluation/evaluation.json",
+          "sha256": "c6cb62c7ad82be248c18a0d6dffc03d2e52eb87f8eb5772507fde3e9c634f7ac"
+        },
+        "scores.jsonl": {
+          "path": "exp2/exp2-k1-v1/E_evaluation/scores.jsonl",
+          "sha256": "bc4cb1009106144ccc8191d0cd84d5747a671ec0fcc07553ea59875bdd51c146"
+        },
+        "judge_requests.jsonl": {
+          "path": "exp2/exp2-k1-v1/E_evaluation/judge_requests.jsonl",
+          "sha256": "7e1c735af4ee06fb221ed239501e523f92ec1939a85417c98ea18906e69af870"
+        },
+        "analysis.json": {
+          "path": "exp2/exp2-k1-v1/E_evaluation/analysis.json",
+          "sha256": "bc3ccbe4caf1dd105bf67cf9326a28729580209458786f74459c98afd440f811"
+        },
+        "comparison.png": {
+          "path": "exp2/exp2-k1-v1/E_evaluation/comparison.png",
+          "sha256": "d1834892ef02a1531dad17cf1e65367834ea2e408da3d18b744cd12db6755f51"
+        }
+      }
+    },
+    {
+      "experiment_id": "exp3",
+      "check_utc": "2026-12-01T11:22:23.974737+00:00",
+      "run_id": "e-exp3-k1-v1-4096-v1",
+      "valid": true,
+      "structural_handoff_complete": true,
+      "technical_failures": 0,
+      "counts": {
+        "data": {
+          "questions": 138,
+          "sessions": 30,
+          "expected_condition_rows": 690
+        },
+        "evidence": {
+          "rows": 690,
+          "statuses": {
+            "ok": 689,
+            "empty": 1
+          }
+        },
+        "requests": {
+          "rows": 690,
+          "statuses": {
+            "ok": 690
+          }
+        },
+        "predictions": {
+          "rows": 690,
+          "statuses": {
+            "ok": 690
+          }
+        },
+        "scores": {
+          "rows": 690,
+          "statuses": {
+            "ok": 690
+          }
+        }
+      },
+      "evaluation_config_sha256": "a4fc0fca0d099bd3800b7122a952216b8c82a51a7633cbb4fe983b9ab6e4a47f",
+      "reused_scores_verified": 552,
+      "artifacts": {
+        "evaluation.json": {
+          "path": "exp3/exp3-k1-v1/E_evaluation/evaluation.json",
+          "sha256": "66e89110fece44802cabf0efab1e11e9e0d06e5c8ad249bfcfad426b2f6869ce"
+        },
+        "scores.jsonl": {
+          "path": "exp3/exp3-k1-v1/E_evaluation/scores.jsonl",
+          "sha256": "ae771abe67846cefad247676ef2cfbb924172eb8a14def46fdf3b25a9b079992"
+        },
+        "judge_requests.jsonl": {
+          "path": "exp3/exp3-k1-v1/E_evaluation/judge_requests.jsonl",
+          "sha256": "5586cb49c0c9a6b9eccd1a1325826e7977ecc01da91a4f26de6a6938bbda0f5c"
+        },
+        "analysis.json": {
+          "path": "exp3/exp3-k1-v1/E_evaluation/analysis.json",
+          "sha256": "e550fd73e8e8c94cd70696a31aa0478cf89fb23a691a4dbd36fdf0065bb0b115"
+        },
+        "comparison.png": {
+          "path": "exp3/exp3-k1-v1/E_evaluation/comparison.png",
+          "sha256": "01efcf26c209a6db6ed125973d0e2233d3100d904f01f846c00f25c10322bdd7"
+        }
+      }
+    }
+  ]
+}
