@@ -1,0 +1,758 @@
+{
+  "schema_version": "m4.v1",
+  "classification": "official",
+  "dataset_id": "crag-mm-2025/crag-mm-single-turn-public",
+  "revision": "e3a061380b9e5c7cab76f6001173872fe9149081",
+  "samples": [
+    {
+      "interaction_id": "09cda627-12ad-44f1-9ad2-d8371bc64aa7",
+      "session_id": "09cda627-12ad-44f1-9ad2-d8371bc64aa7",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:1c1b48bc0b8178e8",
+      "images": {
+        "clean": {
+          "image_path": "images/10d7db352fe975e0d6603d7681a537b01f0292093f47d4393ffe7c03ef43d1b2.jpg",
+          "image_sha256": "1c1b48bc0b8178e8a4a4ce0f2356385ebc873e19ffb7c08cb120f86563c276e9"
+        }
+      }
+    },
+    {
+      "interaction_id": "09ee0f4a-edab-46c9-92c7-77c5a4e397d6",
+      "session_id": "09ee0f4a-edab-46c9-92c7-77c5a4e397d6",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "aggregation",
+      "image_group_id": "img:6475d15c776c8724",
+      "images": {
+        "clean": {
+          "image_path": "images/d3b46caec0c28ee03e841a2b83a5fbf2cd3187bed97493e89ea2c2374715c096.jpg",
+          "image_sha256": "6475d15c776c872467f06130feb8db5fa4921e0cc11a57ab7173635a8158c5de"
+        }
+      }
+    },
+    {
+      "interaction_id": "18d4f95a-9b28-478d-9705-c20ad4326c45",
+      "session_id": "18d4f95a-9b28-478d-9705-c20ad4326c45",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "multi-hop",
+      "image_group_id": "img:c71f7b992ecda9ea",
+      "images": {
+        "clean": {
+          "image_path": "images/e216010c637c47c5af03539bfa6c4288d5c7123309644ce529ba4b46ed3b8f3a.jpg",
+          "image_sha256": "c71f7b992ecda9eaec43ed383ad08438a52cf951c658536cebd59810db27aa24"
+        }
+      }
+    },
+    {
+      "interaction_id": "19b93293-77fd-49ca-b1b0-feaaa32c3281",
+      "session_id": "19b93293-77fd-49ca-b1b0-feaaa32c3281",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:2e1dd2a1b2c0684e",
+      "images": {
+        "clean": {
+          "image_path": "images/ece96bcb024e300a8b6a38c3de873df1721ccce6779e5ce686b1071a710c4fed.jpg",
+          "image_sha256": "2e1dd2a1b2c0684e9f6c03f64c2d98f9ebde5400429327c0aaa03f2401170329"
+        }
+      }
+    },
+    {
+      "interaction_id": "1c5944b9-dc4e-4c01-9613-5fd6a921e6a2",
+      "session_id": "1c5944b9-dc4e-4c01-9613-5fd6a921e6a2",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:488e3fe6bf0a3dde",
+      "images": {
+        "clean": {
+          "image_path": "images/8507843e7c7474220167ceeb3bbdaec49c05f62f70c597c53337c22d242aab0e.jpg",
+          "image_sha256": "488e3fe6bf0a3dde68a37b83ca303b01f212549a1f5e9041dd2dfb6ca60d19cf"
+        }
+      }
+    },
+    {
+      "interaction_id": "25923538-8c50-4af4-a28f-3f0a76c8ae9d",
+      "session_id": "25923538-8c50-4af4-a28f-3f0a76c8ae9d",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "multi-hop",
+      "image_group_id": "img:7c6def631c4c5f6e",
+      "images": {
+        "clean": {
+          "image_path": "images/a9fc7791d0c7366669bc2965f71a480a06d1642adf64ca68ae956cd3919737e3.jpg",
+          "image_sha256": "7c6def631c4c5f6ef5cfed54cd359bc706bdb67703d5a93ea56e6b043f661276"
+        }
+      }
+    },
+    {
+      "interaction_id": "2f29d234-b40f-4b64-a4b2-02231aab888c",
+      "session_id": "2f29d234-b40f-4b64-a4b2-02231aab888c",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "reasoning",
+      "image_group_id": "img:3c32514d842b813e",
+      "images": {
+        "clean": {
+          "image_path": "images/3efc1cfc0135c17e996356a08266287d7eb805cdfc0576debd21bd8fcf598e45.jpg",
+          "image_sha256": "3c32514d842b813e31fd470a239ddb864e8a3dc65984b0dc533e68fa7650842c"
+        }
+      }
+    },
+    {
+      "interaction_id": "30019e0f-1a75-4611-87d2-4c8ab2fb0c38",
+      "session_id": "30019e0f-1a75-4611-87d2-4c8ab2fb0c38",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "reasoning",
+      "image_group_id": "img:492b3d087411679b",
+      "images": {
+        "clean": {
+          "image_path": "images/4ccd0e56bbf3f996b958c99c0d0e7cd26e96a59554a47b48f506c5f96d8c7f06.jpg",
+          "image_sha256": "492b3d087411679b4a63e488d46ca5050f9a81b04842b5fa872e57e570b540bd"
+        }
+      }
+    },
+    {
+      "interaction_id": "34476b0b-21ab-4871-b891-51099976fa54",
+      "session_id": "34476b0b-21ab-4871-b891-51099976fa54",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "reasoning",
+      "image_group_id": "img:1c660fff159ef5ef",
+      "images": {
+        "clean": {
+          "image_path": "images/1c660fff159ef5eff102d8722d518e810095b699565e631e03ac43a430f0a9bb.jpg",
+          "image_sha256": "1c660fff159ef5eff102d8722d518e810095b699565e631e03ac43a430f0a9bb"
+        }
+      }
+    },
+    {
+      "interaction_id": "362d04e7-abc4-4959-a927-a7479168c59d",
+      "session_id": "362d04e7-abc4-4959-a927-a7479168c59d",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "aggregation",
+      "image_group_id": "img:6e94967f839299ab",
+      "images": {
+        "clean": {
+          "image_path": "images/2ee8eaff3c640adcfb326ca180836f2ccf8e6d9854b34484a42135a8d6ffff0a.jpg",
+          "image_sha256": "6e94967f839299ab658c86e13e48b1eba2cf314b6a3db46c13801ca2dc12debc"
+        }
+      }
+    },
+    {
+      "interaction_id": "3fad830b-7544-45de-9dac-5ad3e8147323",
+      "session_id": "3fad830b-7544-45de-9dac-5ad3e8147323",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "multi-hop",
+      "image_group_id": "img:1dcd12c1d2ab8637",
+      "images": {
+        "clean": {
+          "image_path": "images/cc5efafe8ed8aafe7b5e1b0462cfb279c866ffcd1c0927a297e1c76e30d49bf1.jpg",
+          "image_sha256": "1dcd12c1d2ab863713bb29c4c02cf027d1c3390a4229f6e35f498ce2809087e5"
+        }
+      }
+    },
+    {
+      "interaction_id": "42e31011-20c4-47a4-bc07-260a139e3e30",
+      "session_id": "42e31011-20c4-47a4-bc07-260a139e3e30",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:1362a94a49f2b648",
+      "images": {
+        "clean": {
+          "image_path": "images/7e8e9b5cdca02bb84b5e207dd426f18b9efd898a9d4238ff270b4127986ab4ab.jpg",
+          "image_sha256": "1362a94a49f2b6480966bf682e963babca3f7002b9d604ba0d1d913ee97808e6"
+        }
+      }
+    },
+    {
+      "interaction_id": "44850371-5d7d-4482-9c0c-43c8b104bdf7",
+      "session_id": "44850371-5d7d-4482-9c0c-43c8b104bdf7",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "multi-hop",
+      "image_group_id": "img:53c85085c6d40cff",
+      "images": {
+        "clean": {
+          "image_path": "images/a39cdac5e43f7e9ca895e273a25b13ca92ac706b7a8141383670b0f684af9642.jpg",
+          "image_sha256": "53c85085c6d40cff893f318c5e972bd8e1208eec3b6c5f93a33a55213af8314f"
+        }
+      }
+    },
+    {
+      "interaction_id": "453e6066-e8e3-464d-8d9d-121a6171f1f9",
+      "session_id": "453e6066-e8e3-464d-8d9d-121a6171f1f9",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "reasoning",
+      "image_group_id": "img:9c2437f6f31521ce",
+      "images": {
+        "clean": {
+          "image_path": "images/d16e5b12eb3fa8e79fb2c68ab4ebb7b455b32e2f08ca7d8bec91b0aa84bdb06e.jpg",
+          "image_sha256": "9c2437f6f31521cec9b112dcbc933f4b81203e8ff2b4b9f6a8ddee4969d7c16b"
+        }
+      }
+    },
+    {
+      "interaction_id": "4ea0f62d-f2cd-461d-b7bd-1d7b065af2db",
+      "session_id": "4ea0f62d-f2cd-461d-b7bd-1d7b065af2db",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:69b3b873799c0eae",
+      "images": {
+        "clean": {
+          "image_path": "images/2500e2bfd67faaa6063bcc16fcfe5fd6ef3801c9c2dfaa9f28b770076516dcad.jpg",
+          "image_sha256": "69b3b873799c0eae68230dbbbdcbb261f16e8c9c614c23213184919a3cdad8d5"
+        }
+      }
+    },
+    {
+      "interaction_id": "50a954b7-e42a-4d71-a13b-1c71bce5fc85",
+      "session_id": "50a954b7-e42a-4d71-a13b-1c71bce5fc85",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "reasoning",
+      "image_group_id": "img:b9b523343dfe5888",
+      "images": {
+        "clean": {
+          "image_path": "images/b9b523343dfe5888ff8dbfae835cb4cc5398b2ad42ffc41d20eb8dc5716bf947.jpg",
+          "image_sha256": "b9b523343dfe5888ff8dbfae835cb4cc5398b2ad42ffc41d20eb8dc5716bf947"
+        }
+      }
+    },
+    {
+      "interaction_id": "5e3b02ff-5145-499d-8c98-827ae2caef45",
+      "session_id": "5e3b02ff-5145-499d-8c98-827ae2caef45",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "comparison",
+      "image_group_id": "img:1d7289a689a60bd7",
+      "images": {
+        "clean": {
+          "image_path": "images/7ce0fcd91b3d23c102c83cb5407b04eb8f27f18ba3b5f6fe0548c8365bcf5590.jpg",
+          "image_sha256": "1d7289a689a60bd7de2bbc99b9627af35f865ff1391c5c2ccf3293d709febb5f"
+        }
+      }
+    },
+    {
+      "interaction_id": "62a094fa-5948-42c7-a5b0-308cf7bd58c1",
+      "session_id": "62a094fa-5948-42c7-a5b0-308cf7bd58c1",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:14c3c3dc0037563a",
+      "images": {
+        "clean": {
+          "image_path": "images/75e0aeacb9f4890b2cf605cb42312db55fc659519319022ec3c2da9db4fc047a.jpg",
+          "image_sha256": "14c3c3dc0037563a950f199aa5711d2bd146a0a729582b2897a718f0741a180a"
+        }
+      }
+    },
+    {
+      "interaction_id": "7441e35b-98fb-4280-9c86-9ad6154e7bd6",
+      "session_id": "7441e35b-98fb-4280-9c86-9ad6154e7bd6",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "comparison",
+      "image_group_id": "img:570c6f200beb84b6",
+      "images": {
+        "clean": {
+          "image_path": "images/888340118b5d1f096f8f3e89f1e60354f087043a3f552cf40cfb60ebbe687d25.jpg",
+          "image_sha256": "570c6f200beb84b69759714eddd48cb4ccced90c7b07699cb4caf2d33011d6f4"
+        }
+      }
+    },
+    {
+      "interaction_id": "74c700f7-e087-4729-a04c-cbf8f8601ff3",
+      "session_id": "74c700f7-e087-4729-a04c-cbf8f8601ff3",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "reasoning",
+      "image_group_id": "img:7fed213b2e849636",
+      "images": {
+        "clean": {
+          "image_path": "images/eab9e18b6a614c5f293803e3104f53eab337d8f4a3767d8039cc2b4d15f6bf09.jpg",
+          "image_sha256": "7fed213b2e8496362ef4585d3c35af656277585a2c2ff451f54545d862aa862d"
+        }
+      }
+    },
+    {
+      "interaction_id": "77c72576-3954-46ad-8815-86a927b82e39",
+      "session_id": "77c72576-3954-46ad-8815-86a927b82e39",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "multi-hop",
+      "image_group_id": "img:a69427b6c5c5d62c",
+      "images": {
+        "clean": {
+          "image_path": "images/7d7c7874764e99020b582b78c165b75afd57b1a07c172ba2f5a0595a0ba39642.jpg",
+          "image_sha256": "a69427b6c5c5d62cfa4d14e70e5c235ba1ac0472ca42669e4801f58388c18e76"
+        }
+      }
+    },
+    {
+      "interaction_id": "7ec82699-cda3-4e54-89df-b9b9380c6922",
+      "session_id": "7ec82699-cda3-4e54-89df-b9b9380c6922",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:075876f72a166309",
+      "images": {
+        "clean": {
+          "image_path": "images/a2c33ae389fa8275e35d932672c7d32488de43f46f2bb6dd700a96c0c2f45de3.jpg",
+          "image_sha256": "075876f72a166309bfa5787fcd5dc8bb26e1ee4fd8a64f1101375003a0d61666"
+        }
+      }
+    },
+    {
+      "interaction_id": "7f8d4b54-58cc-4775-95a3-6b4888f09e09",
+      "session_id": "7f8d4b54-58cc-4775-95a3-6b4888f09e09",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "multi-hop",
+      "image_group_id": "img:9a25487d32823770",
+      "images": {
+        "clean": {
+          "image_path": "images/7bb10c029e38e3df7f84e256676021e2f579abb2ffe1a57f778176bd69b7243a.jpg",
+          "image_sha256": "9a25487d32823770871fc2d63169358e00c554fba8aca41baea91b83eeb78dbf"
+        }
+      }
+    },
+    {
+      "interaction_id": "82609d1d-9257-4f9b-b80f-955ab74751ca",
+      "session_id": "82609d1d-9257-4f9b-b80f-955ab74751ca",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:e7d2aa824ac2174e",
+      "images": {
+        "clean": {
+          "image_path": "images/1034bd7e9ef1f109f86f14005c427b0ad06ac77ee17be2c81d1454f574fdb555.jpg",
+          "image_sha256": "e7d2aa824ac2174e3eb373e640acf851804d88227d0a40c6b12abaa2c31c4a86"
+        }
+      }
+    },
+    {
+      "interaction_id": "86454edf-4787-42f8-8648-6c0114e5b766",
+      "session_id": "86454edf-4787-42f8-8648-6c0114e5b766",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "reasoning",
+      "image_group_id": "img:89a94c4a232465f5",
+      "images": {
+        "clean": {
+          "image_path": "images/b87ece2429458e69b00f6402cbc2cdeeab3ad334afba88e86e303a7cb0093ec6.jpg",
+          "image_sha256": "89a94c4a232465f5512ee547af4510753b715d4b29762aaf0da250a22bdc1fde"
+        }
+      }
+    },
+    {
+      "interaction_id": "8b35eaba-f0ba-409a-bd92-980d15ff7e71",
+      "session_id": "8b35eaba-f0ba-409a-bd92-980d15ff7e71",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:dfc5eb8077ea0e9e",
+      "images": {
+        "clean": {
+          "image_path": "images/6974f76c81d45a4be03764aff5c2602b12c76a3b12f15214977cc33cb428b1b9.jpg",
+          "image_sha256": "dfc5eb8077ea0e9ea9625c1084e5a10c1213468473a7e72ac893d0ed350b1ef3"
+        }
+      }
+    },
+    {
+      "interaction_id": "975442d3-8e2e-4bd5-bf95-9edef3c66b79",
+      "session_id": "975442d3-8e2e-4bd5-bf95-9edef3c66b79",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "comparison",
+      "image_group_id": "img:85a1a6891caa50ed",
+      "images": {
+        "clean": {
+          "image_path": "images/840ca4614a10d18fe335ae570f17249367f286382fa6fb7f2da46e4b375f4ac2.jpg",
+          "image_sha256": "85a1a6891caa50edfaf933d9cf9cc8648dcc2a22e91758fdee01c2ada7219edd"
+        }
+      }
+    },
+    {
+      "interaction_id": "97f64ac3-f57f-4637-8c12-9fa5fd00cb20",
+      "session_id": "97f64ac3-f57f-4637-8c12-9fa5fd00cb20",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "multi-hop",
+      "image_group_id": "img:f7a14a3ea00246ab",
+      "images": {
+        "clean": {
+          "image_path": "images/f7a14a3ea00246ab9d3cfd4a66bfd83c602f75593fe66e878a87bdca219785ed.jpg",
+          "image_sha256": "f7a14a3ea00246ab9d3cfd4a66bfd83c602f75593fe66e878a87bdca219785ed"
+        }
+      }
+    },
+    {
+      "interaction_id": "a3bc322f-eb73-4302-95cd-c4a0e935c989",
+      "session_id": "a3bc322f-eb73-4302-95cd-c4a0e935c989",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:d58879f21d780e80",
+      "images": {
+        "clean": {
+          "image_path": "images/68b8ddf392acc8ff3772ec6b83a79e1705dff7fc072f88b784cb53fffe7f3aa5.jpg",
+          "image_sha256": "d58879f21d780e80193f3f07197c4f5ebaf24d8b2aa4d31cbe19cfe672a6b544"
+        }
+      }
+    },
+    {
+      "interaction_id": "a5501e9c-e488-4cf4-841b-79647cac8a57",
+      "session_id": "a5501e9c-e488-4cf4-841b-79647cac8a57",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:7efe153ce69482f1",
+      "images": {
+        "clean": {
+          "image_path": "images/bc70dfc421b4e1ea3fde546fb1b052b1a6cb768385bc33356fa87400efc356e2.jpg",
+          "image_sha256": "7efe153ce69482f1a37aaaf15e8f53e83d219059d526ebbb62defd72a61e8cda"
+        }
+      }
+    },
+    {
+      "interaction_id": "a6137f78-1aa8-42f3-8017-95f6e1be6578",
+      "session_id": "a6137f78-1aa8-42f3-8017-95f6e1be6578",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "multi-hop",
+      "image_group_id": "img:315d40d023620197",
+      "images": {
+        "clean": {
+          "image_path": "images/a49fd9b267f71c980a377914c4c9256a4f4d6edbb9bb3bad56149cf2dd183057.jpg",
+          "image_sha256": "315d40d023620197d0d8c9a9185ebd6a68fb6d8a92129e0e2889885cb8517db8"
+        }
+      }
+    },
+    {
+      "interaction_id": "bb7f88b4-1403-4b02-bc00-ad529889e43a",
+      "session_id": "bb7f88b4-1403-4b02-bc00-ad529889e43a",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:70715fbf0e3b54f4",
+      "images": {
+        "clean": {
+          "image_path": "images/75f5ce44d64278ac5cb253ad65bd74308cf5624f6aa622d0c48fcb7f5e67b614.jpg",
+          "image_sha256": "70715fbf0e3b54f463f23c3c2a6c959c7b6314a5d80dd46e404a9dc9e4f2da25"
+        }
+      }
+    },
+    {
+      "interaction_id": "cd32b663-66a6-4ecb-b720-64ae9edb4903",
+      "session_id": "cd32b663-66a6-4ecb-b720-64ae9edb4903",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:ead3ca136902efa9",
+      "images": {
+        "clean": {
+          "image_path": "images/b524ac00049afc8a2ed2bd827877b001681a401d6ef835be5b8f9d5466510ad2.jpg",
+          "image_sha256": "ead3ca136902efa952721dd914f6a42f2696e0c0d464c9337b3bb314c6782783"
+        }
+      }
+    },
+    {
+      "interaction_id": "cf9df32b-b1f3-4915-817c-3db8ed1719f2",
+      "session_id": "cf9df32b-b1f3-4915-817c-3db8ed1719f2",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "reasoning",
+      "image_group_id": "img:3a38e0a347608411",
+      "images": {
+        "clean": {
+          "image_path": "images/e9ee9a588a9866de8268a325d6413e5079f295140b7f6879f818e1ff261b4d5e.jpg",
+          "image_sha256": "3a38e0a347608411e0836649619b51a16376a4752c1217fd58a484400c86e208"
+        }
+      }
+    },
+    {
+      "interaction_id": "d0476ba6-0068-4ba4-8a62-1d00812388e1",
+      "session_id": "d0476ba6-0068-4ba4-8a62-1d00812388e1",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:6641ddf54f2fb750",
+      "images": {
+        "clean": {
+          "image_path": "images/eeb7db071aa25f3e9e59a452a445370e5e017d8810ddc784e71f60366c44fb6c.jpg",
+          "image_sha256": "6641ddf54f2fb750b6aec1f083e85d67657866ca26a71bec74236c9bcd317f34"
+        }
+      }
+    },
+    {
+      "interaction_id": "d7eb7140-17eb-46f0-be8c-ba193ea9a847",
+      "session_id": "d7eb7140-17eb-46f0-be8c-ba193ea9a847",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "comparison",
+      "image_group_id": "img:9dfacf351afbd3ad",
+      "images": {
+        "clean": {
+          "image_path": "images/11d376ca787cbc9acb639ecf925e452c0a280a1140c5a42c6f0953f9f39eb378.jpg",
+          "image_sha256": "9dfacf351afbd3ad4a739e160fcdffe6653e79387d37dc3035a8fe46b5b70c86"
+        }
+      }
+    },
+    {
+      "interaction_id": "da6572f3-dbad-4e2a-98e1-7916110bc5df",
+      "session_id": "da6572f3-dbad-4e2a-98e1-7916110bc5df",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "multi-hop",
+      "image_group_id": "img:1914277ca9e061da",
+      "images": {
+        "clean": {
+          "image_path": "images/bdbd3489d88d99000c2cf7087b865ef182cd5eeb7a6bf3789942cdf28ab98581.jpg",
+          "image_sha256": "1914277ca9e061daa74b17f40fe35dd553cf5afe5b0e91b2dc854443331b65a3"
+        }
+      }
+    },
+    {
+      "interaction_id": "dd192237-7b6e-4a29-ace7-fff972fc95f6",
+      "session_id": "dd192237-7b6e-4a29-ace7-fff972fc95f6",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:14db71f2b3c0fbe4",
+      "images": {
+        "clean": {
+          "image_path": "images/6ccc20aca0a27d55ab00a3455648f5e19a9a1a64625674ee4d0274ed5c97a8cf.jpg",
+          "image_sha256": "14db71f2b3c0fbe4ec8c2b9f1b38649e3beb76c347bac0ba139b4df65434050a"
+        }
+      }
+    },
+    {
+      "interaction_id": "e3c688d4-93b5-4850-9d99-fa6736b990be",
+      "session_id": "e3c688d4-93b5-4850-9d99-fa6736b990be",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:0720b268c334acde",
+      "images": {
+        "clean": {
+          "image_path": "images/8c09986439dd9a261c04ce9e1be29aa65927b279b49a231fba709bb9b90171ea.jpg",
+          "image_sha256": "0720b268c334acde40a8ab058b1c8c381171ae539db4b6f288112f4c89d4c307"
+        }
+      }
+    },
+    {
+      "interaction_id": "e491a1d9-d970-4faf-819c-b5caaff9c3ae",
+      "session_id": "e491a1d9-d970-4faf-819c-b5caaff9c3ae",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "multi-hop",
+      "image_group_id": "img:43f344a1039f7108",
+      "images": {
+        "clean": {
+          "image_path": "images/426bf54dde44badb943dd9bcf11a0d69fd1a5ea9aacd3a829fb027f15b2b96b4.jpg",
+          "image_sha256": "43f344a1039f710851159d1c380df790eb754a8b8a0b3ae78a5e380bd0d82d77"
+        }
+      }
+    },
+    {
+      "interaction_id": "e4b14007-596e-4880-9b9e-cef802f05f51",
+      "session_id": "e4b14007-596e-4880-9b9e-cef802f05f51",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "aggregation",
+      "image_group_id": "img:28647f8b85dea439",
+      "images": {
+        "clean": {
+          "image_path": "images/de6ae619c44d84c6ffdfad8645901f9ebc71fbb151c7bd191d19bf9e12ecc0d0.jpg",
+          "image_sha256": "28647f8b85dea439409aa608aca31306fe7b290c89006b13c5eae3244a4ebde2"
+        }
+      }
+    },
+    {
+      "interaction_id": "e897615b-cc3f-4819-8216-14c08e2846a0",
+      "session_id": "e897615b-cc3f-4819-8216-14c08e2846a0",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "comparison",
+      "image_group_id": "img:533dec6e6336e6aa",
+      "images": {
+        "clean": {
+          "image_path": "images/533dec6e6336e6aa854ab7b61f08b944409598d573aca161c975d363aacd14ae.jpg",
+          "image_sha256": "533dec6e6336e6aa854ab7b61f08b944409598d573aca161c975d363aacd14ae"
+        }
+      }
+    },
+    {
+      "interaction_id": "eaab8630-64ed-4feb-84e3-a20e0db97258",
+      "session_id": "eaab8630-64ed-4feb-84e3-a20e0db97258",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "multi-hop",
+      "image_group_id": "img:cfb8324826bc024a",
+      "images": {
+        "clean": {
+          "image_path": "images/6acfb1ed65e3c755cd922ee17ac88ec0352ed8858827937a804533d0b329af37.jpg",
+          "image_sha256": "cfb8324826bc024a1dd3664af3c296d94b17ae230dae72d147da196ba4422b0b"
+        }
+      }
+    },
+    {
+      "interaction_id": "ee91e216-effa-4a57-b6ab-a623e7dfbc90",
+      "session_id": "ee91e216-effa-4a57-b6ab-a623e7dfbc90",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "comparison",
+      "image_group_id": "img:a2f4de5d4f2a2ca7",
+      "images": {
+        "clean": {
+          "image_path": "images/dc6a5b8c38d952e0f4398be235c9c8e18c55b35001cdc13b85fe7bc6dfdc99fb.jpg",
+          "image_sha256": "a2f4de5d4f2a2ca7ba14936636319ed22f7af2a7fa757a1afcd24b23c6c2c63f"
+        }
+      }
+    },
+    {
+      "interaction_id": "f217dc08-58eb-4b15-adb2-6bd790ec78dd",
+      "session_id": "f217dc08-58eb-4b15-adb2-6bd790ec78dd",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "multi-hop",
+      "image_group_id": "img:3679ba3f8e1f468f",
+      "images": {
+        "clean": {
+          "image_path": "images/5f7bd157f59f8a532c7967196265b4c60732174fe4ec79ca0c154bec7041df0d.jpg",
+          "image_sha256": "3679ba3f8e1f468f5ab78d35c46dd741dfac65c712df3a8e335a95668a3ecf5a"
+        }
+      }
+    },
+    {
+      "interaction_id": "f3ba6607-afac-421c-b64c-15cbe4c2e458",
+      "session_id": "f3ba6607-afac-421c-b64c-15cbe4c2e458",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:c974f07e2913b3d6",
+      "images": {
+        "clean": {
+          "image_path": "images/a8d8149cb6965a25bd478e098df22d64ce0789d66af6fe8a8d04d3fbeb086b04.jpg",
+          "image_sha256": "c974f07e2913b3d6509edd88a8c02d71921381a7e1a71f22dba526ce017bc5b9"
+        }
+      }
+    },
+    {
+      "interaction_id": "f87b0e56-0fa2-4cbd-adb4-4a5b3a0aee50",
+      "session_id": "f87b0e56-0fa2-4cbd-adb4-4a5b3a0aee50",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "multi-hop",
+      "image_group_id": "img:ad2e739fa1950cde",
+      "images": {
+        "clean": {
+          "image_path": "images/09ee80ac049e7e99e011de215d74c932588878d8a9b9adcfc0325f31ddbf899a.jpg",
+          "image_sha256": "ad2e739fa1950cdeded2635293b6613b46dbc0ddf238f22b546a21bf9ad27524"
+        }
+      }
+    },
+    {
+      "interaction_id": "fcfa0b65-1f27-4bc4-b61d-5a52e81c7d77",
+      "session_id": "fcfa0b65-1f27-4bc4-b61d-5a52e81c7d77",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:ea6fcbaecd2ce324",
+      "images": {
+        "clean": {
+          "image_path": "images/ea6fcbaecd2ce3245a67633cfa127ba8802f6fc3b549005b82a6fe34d161145d.jpg",
+          "image_sha256": "ea6fcbaecd2ce3245a67633cfa127ba8802f6fc3b549005b82a6fe34d161145d"
+        }
+      }
+    },
+    {
+      "interaction_id": "fe30e3c7-f383-45de-8171-fad9ef2ef8d8",
+      "session_id": "fe30e3c7-f383-45de-8171-fad9ef2ef8d8",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "aggregation",
+      "image_group_id": "img:596ce65e70265fd4",
+      "images": {
+        "clean": {
+          "image_path": "images/596ce65e70265fd4cc0b00384fcbf9a8d2198e0a6c07ec0c557da50336189c71.jpg",
+          "image_sha256": "596ce65e70265fd4cc0b00384fcbf9a8d2198e0a6c07ec0c557da50336189c71"
+        }
+      }
+    },
+    {
+      "interaction_id": "ffc00027-aa9b-40eb-83fc-f3b1bb4dda7f",
+      "session_id": "ffc00027-aa9b-40eb-83fc-f3b1bb4dda7f",
+      "turn_index": 0,
+      "split": "eval",
+      "domain": "vehicle",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:42823dc2d00aee13",
+      "images": {
+        "clean": {
+          "image_path": "images/eab5f2d84a6ea5cdc1fdeffec970f00c616a27921c77e4073fdfcca61f97610a.jpg",
+          "image_sha256": "42823dc2d00aee13ea3578d48e23bd4bf839b8f86c53c5f629b25ef48b5dba7f"
+        }
+      }
+    }
+  ]
+}
