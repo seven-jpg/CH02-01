@@ -88,8 +88,12 @@
     "status": "agreed_2026-12-01_pending_artifact_verification",
     "resize_policy": "keep_original_dimensions; if provider requires conversion B exports one shared version before hashing",
     "blur": {
-      "method": "PIL.ImageFilter.GaussianBlur",
-      "radius_pixels": 0.42
+      "method": "motion_blur_horizontal",
+      "length_pixels": 5
+    },
+    "blur_strong": {
+      "method": "motion_blur_horizontal",
+      "length_pixels": 21
     },
     "occlusion": {
       "method": "center_rectangle",
@@ -106,22 +110,18 @@
       "method": "PIL.ImageEnhance.Brightness",
       "factor": 0.58
     },
-    "output_format": "PNG",
-    "protocol_id": "normal_six_variants_20261201",
-    "blur_strong": {
-      "method": "PIL.ImageFilter.GaussianBlur",
-      "radius_pixels": 2
-    },
     "low_light_strong": {
       "method": "PIL.ImageEnhance.Brightness",
-      "factor": 0.35
+      "factor": 0.25
     },
+    "output_format": "PNG",
+    "protocol_id": "normal_six_variants_20261201",
     "independent_from_clean": true,
-    "calibration_note": "Light variants reference dataset quality statistics, not official corruption parameters or a reproduced distribution. B supplies the recalibration script, dev IDs and measurements; scores need not decrease."
+    "calibration_note": "blur uses directional motion blur (closer to real camera shake than Gaussian). low_light 0.58 is the closed-form of the official low-light/normal brightness median ratio (EDA); blur L=5 calibrated by bisection on the 960x1280 consumption-scale sharpness ratio (official blurred/normal 0.7073, measured 0.709). Strong levels 0.25 / L=21 are design points agreed with the team lead. Calibration script: preprocessing/_calibrate_perturbation.py; record: data/processed/m4/robust_eval/calibration_record.json."
   },
   "cross_domain": {
-    "source_domain": null,
-    "target_domain": null,
+    "source_domain": "text understanding",
+    "target_domain": "vehicle",
     "candidate_conditions": [
       "vision_web_none",
       "vision_fusion_none"
@@ -275,7 +275,7 @@
       "variants": [
         "clean"
       ],
-      "reuse_test_from": "exp1 only matching request; never reclassify its evaluated questions as dev"
+      "reuse_test_from": "newly sampled from reserved target-domain pool; source_dev=30 target_dev=30 target_test=50"
     },
     {
       "experiment_id": "exp6",

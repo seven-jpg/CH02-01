@@ -1,0 +1,43 @@
+{
+  "method": "low_light closed-form from EDA median ratio; blur motion-length bisection on 960x1280 consumption-scale sharpness ratio",
+  "consumption_scale": [
+    960,
+    1280
+  ],
+  "anchors": {
+    "brightness": {
+      "target": 0.5805990240619217,
+      "eda": {
+        "low_light_brightness_median": 69.01,
+        "normal_brightness_median": 118.86
+      }
+    },
+    "sharpness_at_960x1280": {
+      "target": 0.7072836676629375,
+      "measured": {
+        "normal_sharpness_median_at_960x1280": 331.2,
+        "blurred_sharpness_median_at_960x1280": 234.25,
+        "normal_n": 60,
+        "blurred_n": 60
+      }
+    }
+  },
+  "selected": {
+    "low_light_factor": 0.5806,
+    "low_light_measured_ratio": 0.5764,
+    "low_light_recommended": 0.58,
+    "blur_motion_length_inverted": 5,
+    "blur_measured_ratio": 0.7089,
+    "blur_recommended": 5
+  },
+  "pressed_design_levels": {
+    "low_light": 0.25,
+    "blur_motion_length": 21,
+    "rationale": "design points beyond the aligned level, agreed with the team lead"
+  },
+  "occlusion_informational_ratio": 0.8784,
+  "occlusion_note": "no official quantitative anchor; keep 0.4x0.4 center black",
+  "n_dev_images": 30,
+  "dev_sample_seed": 42,
+  "provenance": "brightness anchor from results\\eda\\eda_report.json; sharpness anchor measured live at 960x1280; dev images official quality=normal"
+}
