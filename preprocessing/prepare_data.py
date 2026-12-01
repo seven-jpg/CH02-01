@@ -9,6 +9,8 @@ M4（实验1-6 数据与图像；--mode m4）：
         --role single_eval --size 100 --output-dir data/processed/m4
     python preprocessing/prepare_data.py --mode m4 --config experiments/m4/data_multi.json \
         --role multi_eval --size 30 --output-dir data/processed/m4
+    python preprocessing/prepare_data.py --mode m4 --config experiments/m3/data.json \
+        --role quality_dev --size 50 --output-dir data/processed/m4
     生成 data/processed/m4/{single_eval,multi_eval}/{manifest,questions,answers}.jsonl
     与共享图片目录 data/processed/m4/images/（image-root 约定为 data/processed/m4）。
     复用同一套 turns/answers 配对、标签解码、分组与分层抽样逻辑；新增原图导出
@@ -180,7 +182,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--subsets", default="smoke,dev,eval",
                         help="本次导出的子集（逗号分隔）。manifest 始终含三集合完整 ID 清单与哈希")
     parser.add_argument("--role", default="single_eval",
-                        help="M4 清单角色（single_eval / multi_eval）")
+                        help="M4 清单角色（single_eval / multi_eval / quality_dev）")
     parser.add_argument("--size", type=int, default=100,
                         help="M4 抽样题数（standard=100 / reduced=50）")
     args = parser.parse_args(argv)
@@ -579,6 +581,7 @@ def _parse_rows(split, label_names: dict) -> tuple[list, list, Counter]:
             all_turns.append({
                 "interaction_id": iid, "session_id": sid, "turn_index": i,
                 "domain": t.get("domain"), "query_category": t.get("query_category"),
+                "image_quality": t.get("image_quality"),
                 "query": query, "ground_truth": str(gt), "row_idx": row_idx,
             })
     return rows_info, all_turns, counts
@@ -644,7 +647,10 @@ def main_m4(args) -> int:
         return _main_single_eval(args, cfg, out_root)
     if args.role == "multi_eval":
         return _main_multi_eval(args, cfg, out_root)
-    print(f"ERROR: M4 role {args.role!r} not implemented (single_eval / multi_eval)", file=sys.stderr)
+    if args.role == "quality_dev":
+        return _main_quality_dev(args, cfg, out_root)
+    print(f"ERROR: M4 role {args.role!r} not implemented (single_eval / multi_eval / quality_dev)",
+          file=sys.stderr)
     return 2
 
 
@@ -975,6 +981,156 @@ def _main_multi_eval(args, cfg, out_root) -> int:
         "embedded_images": n_embedded,
         "external_images": n_external,
         "image_files": len(list(images_dir.iterdir())),
+        "exclusions": dict(counts),
+        "elapsed_seconds": round(time.time() - t0, 2),
+    }, ensure_ascii=False, indent=2))
+    print(f"manifest written: {role_dir / 'manifest.json'}")
+    return 0
+
+
+def _image_proxies(img) -> dict:
+    """亮度（灰度均值）与清晰度（3x3 拉普拉斯方差）；与 eda.py._image_proxies 同定义。"""
+    import numpy as np
+    from PIL import ImageFilter
+
+    gray = img.convert("L")
+    brightness = float(np.asarray(gray, dtype=np.float64).mean())
+    lap = gray.filter(ImageFilter.Kernel((3, 3), [0, 1, 0, 1, -4, 1, 0, 1, 0], scale=1))
+    sharpness = float(np.asarray(lap, dtype=np.float64).var())
+    return {"brightness": round(brightness, 4), "sharpness": round(sharpness, 4)}
+
+
+def _main_quality_dev(args, cfg, out_root) -> int:
+    """实验6：quality_dev 开发清单（官方 normal 内嵌图，排除实验1 与扰动校准图，split=dev）。
+
+    产出 manifest/questions/answers + quality_clean.jsonl（clean 档亮度/清晰度，
+    组长 calibrate-quality 算 20% 分位阈值用）。
+    """
+    from PIL import Image
+
+    size = args.size
+    t0 = time.time()
+    exp1_ids = set()
+    exp1_manifest = out_root / "single_eval" / "manifest.json"
+    if exp1_manifest.exists():
+        m1 = json.load(open(exp1_manifest, encoding="utf-8"))
+        exp1_ids = {s["interaction_id"] for s in m1["samples"]}
+
+    split, label_names = _load_m4_split(cfg)
+    rows_info, all_turns, counts = _parse_rows(split, label_names)
+
+    # 候选池：官方 normal 标签 + 内嵌图 + 排除实验1 已跑题
+    pool = [t for t in all_turns
+            if t.get("image_quality") == "normal"
+            and t["interaction_id"] not in exp1_ids
+            and rows_info[t["row_idx"]]["image_hash"] is not None]
+
+    # 排除图像与任何 eval 清单字节级重合的行（eval 清单文件名 stem = 像素哈希，零额外解码）
+    eval_stems = set()
+    for role in ("single_eval", "multi_eval", "robust_eval", "target_test"):
+        p = out_root / role / "manifest.json"
+        if not p.exists():
+            continue
+        m = json.load(open(p, encoding="utf-8"))
+        for s in m["samples"]:
+            for info in s["images"].values():
+                eval_stems.add(Path(info["image_path"]).stem)
+    image_leak_excluded = [t for t in pool if rows_info[t["row_idx"]]["image_hash"] in eval_stems]
+    pool = [t for t in pool if rows_info[t["row_idx"]]["image_hash"] not in eval_stems]
+
+    # 排除扰动校准的 30 张开发图（与 _calibrate_perturbation 同口径复现）
+    normal_turns = [t for t in all_turns if t.get("image_quality") == "normal"]
+    rng = random.Random(42)
+    rng.shuffle(normal_turns)
+    calib_ids = set()
+    for t in normal_turns:
+        if rows_info[t["row_idx"]]["image_hash"] is None:
+            continue
+        calib_ids.add(t["interaction_id"])
+        if len(calib_ids) >= 30:
+            break
+    calib_overlap = [t["interaction_id"] for t in pool if t["interaction_id"] in calib_ids]
+    pool2 = [t for t in pool if t["interaction_id"] not in calib_ids]
+
+    # 组长口径：排序后 random.Random(42).sample
+    ids = sorted(t["interaction_id"] for t in pool2)
+    if len(ids) < size:
+        print(f"ERROR: only {len(ids)}/{size} quality_dev candidates", file=sys.stderr)
+        return 2
+    selected = random.Random(42).sample(ids, size)
+    sel_turns = {t["interaction_id"]: t for t in pool2}
+
+    # 图片导出 + manifest
+    images_dir = out_root / "images"
+    images_dir.mkdir(parents=True, exist_ok=True)
+    dedup, url_cache, url_files, row_files = {}, {}, {}, {}
+    samples = []
+    for iid in sorted(selected):
+        t = sel_turns[iid]
+        res = _export_clean_image(split, t["row_idx"], images_dir, dedup, url_cache, url_files)
+        if res is None:
+            print(f"ERROR: image export failed: {iid}", file=sys.stderr)
+            return 2
+        rel, h = res[0], res[1]
+        samples.append({
+            "interaction_id": iid,
+            "session_id": t["session_id"],
+            "turn_index": int(t["turn_index"]),
+            "split": "dev",
+            "domain": t["domain"],
+            "query_category": t["query_category"],
+            "image_group_id": "img:" + h[:16],
+            "images": {"clean": {"image_path": rel, "image_sha256": h}},
+        })
+    manifest = {
+        "schema_version": "m4.v1",
+        "classification": "official",
+        "dataset_id": cfg["dataset_id"],
+        "revision": cfg["revision"],
+        "samples": samples,
+    }
+    role_dir = out_root / "quality_dev"
+    role_dir.mkdir(parents=True, exist_ok=True)
+    mb = _stable_bytes(manifest)
+    msha = sha256_hex(mb)
+    (role_dir / "manifest.json").write_bytes(mb)
+
+    with open(role_dir / "questions.jsonl", "wb") as fq, \
+         open(role_dir / "answers.jsonl", "wb") as fa, \
+         open(role_dir / "quality_clean.jsonl", "wb") as fql:
+        for s in samples:
+            iid = s["interaction_id"]
+            t = sel_turns[iid]
+            base = {"schema_version": "m4.v1", "manifest_sha256": msha,
+                    "interaction_id": iid, "session_id": s["session_id"],
+                    "turn_index": s["turn_index"], "split": "dev"}
+            fq.write(_jsonl_bytes({**base, "domain": s["domain"],
+                                   "query_category": s["query_category"], "query": t["query"]}))
+            fa.write(_jsonl_bytes({**base, "domain": s["domain"],
+                                   "query_category": s["query_category"], "answer": t["ground_truth"]}))
+            with Image.open(out_root / s["images"]["clean"]["image_path"]) as qimg:
+                qimg.load()
+                px = _image_proxies(qimg)
+            fql.write(_jsonl_bytes({
+                "schema_version": "m4.v1",
+                "interaction_id": iid,
+                "manifest_sha256": msha,
+                "split": "dev",
+                "image_variant": "clean",
+                "image_sha256": s["images"]["clean"]["image_sha256"],
+                "status": "ok",
+                **px,
+            }))
+
+    print(json.dumps({
+        "role": "quality_dev",
+        "size_requested": size,
+        "size_actual": len(samples),
+        "pool_normal_embedded": len(pool) + len(image_leak_excluded),
+        "calibration_overlap_excluded": len(calib_overlap),
+        "eval_image_overlap_excluded": len(image_leak_excluded),
+        "manifest_sha256": msha,
+        "quality_rows": len(samples),
         "exclusions": dict(counts),
         "elapsed_seconds": round(time.time() - t0, 2),
     }, ensure_ascii=False, indent=2))

@@ -1,0 +1,758 @@
+{
+  "schema_version": "m4.v1",
+  "classification": "official",
+  "dataset_id": "crag-mm-2025/crag-mm-single-turn-public",
+  "revision": "e3a061380b9e5c7cab76f6001173872fe9149081",
+  "samples": [
+    {
+      "interaction_id": "09c88127-ded4-4fc2-afd3-11962476a283",
+      "session_id": "09c88127-ded4-4fc2-afd3-11962476a283",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "math and science",
+      "query_category": "reasoning",
+      "image_group_id": "img:673c20ae6be5adef",
+      "images": {
+        "clean": {
+          "image_path": "images/01c0f442dd7d4f56c34adde17c228de42522fb42bdfbf60b2e915e1971ceea7f.jpg",
+          "image_sha256": "673c20ae6be5adef63639456ae762bdaa6702dc61d24bbddf8a72bb60e5e6fbc"
+        }
+      }
+    },
+    {
+      "interaction_id": "0bb96f7f-1382-4abc-acca-09e71b79d636",
+      "session_id": "0bb96f7f-1382-4abc-acca-09e71b79d636",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "text understanding",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:834959018727986b",
+      "images": {
+        "clean": {
+          "image_path": "images/9ec929f83fdb99f164c5c313e7d0b3cccd6c6d62fa6f7073d070d6bf2360773f.jpg",
+          "image_sha256": "834959018727986b67d6edea00f60ea4a8177d701a49c2bc3e3000a764aeeb91"
+        }
+      }
+    },
+    {
+      "interaction_id": "0c9d87b4-d2d4-4ee6-a730-5a673ef9793b",
+      "session_id": "0c9d87b4-d2d4-4ee6-a730-5a673ef9793b",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "animal",
+      "query_category": "comparison",
+      "image_group_id": "img:808a8a6cbdf8a643",
+      "images": {
+        "clean": {
+          "image_path": "images/ce92b48fa821397beb1976a480e446d6abcf9915de1c79edd96d34c830ea0727.jpg",
+          "image_sha256": "808a8a6cbdf8a6432559396ef81f34bd5656c7ca931cfbddf830817f1247d510"
+        }
+      }
+    },
+    {
+      "interaction_id": "0ccd74c2-b2ea-46e2-9398-692b0574c754",
+      "session_id": "0ccd74c2-b2ea-46e2-9398-692b0574c754",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "food",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:f18593bb6516fcaa",
+      "images": {
+        "clean": {
+          "image_path": "images/ad7cf5e7ebe30e63cecb6ad7c04cbe096b8285da1fd6702aab57706ccef5b8a3.jpg",
+          "image_sha256": "f18593bb6516fcaa555a4bd191eb50821722b422244a5609ab54cf13aeac8435"
+        }
+      }
+    },
+    {
+      "interaction_id": "0f497d3b-77da-43ad-bed1-ff62822e1ab2",
+      "session_id": "0f497d3b-77da-43ad-bed1-ff62822e1ab2",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "general object recognition",
+      "query_category": "multi-hop",
+      "image_group_id": "img:6624898e0c655b06",
+      "images": {
+        "clean": {
+          "image_path": "images/0798de693aaca307c8a02611d04ea857946aa7c217378a72b10a47adb5174360.jpg",
+          "image_sha256": "6624898e0c655b0695f9f289e1a66306d013723e7c92cf128c87f6589d5ead1a"
+        }
+      }
+    },
+    {
+      "interaction_id": "0f596100-704d-4370-a8cc-e627de607843",
+      "session_id": "0f596100-704d-4370-a8cc-e627de607843",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "shopping",
+      "query_category": "comparison",
+      "image_group_id": "img:e98410ced1e0e3f6",
+      "images": {
+        "clean": {
+          "image_path": "images/9359f0049e905e65602c7f60d13b26f9ecd09c501ca585fb68dc74f666a51ac4.jpg",
+          "image_sha256": "e98410ced1e0e3f678c771115564b2ebdc9f0a9d4d7236a34716cced1daa7fb1"
+        }
+      }
+    },
+    {
+      "interaction_id": "108067c3-54b3-412b-8c4f-75bc679f98f5",
+      "session_id": "108067c3-54b3-412b-8c4f-75bc679f98f5",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "local",
+      "query_category": "multi-hop",
+      "image_group_id": "img:38bf4d9693e0493a",
+      "images": {
+        "clean": {
+          "image_path": "images/5b42673e63d63a9c3a5274ba5d29cea98872bd3386d3c86d57e9187df3ab7551.jpg",
+          "image_sha256": "38bf4d9693e0493acf4d94c46b355d1d6b35de411d6e1e0b25ce14002848a5d3"
+        }
+      }
+    },
+    {
+      "interaction_id": "14a432fc-9f1e-4299-8ada-e6b16e4cd662",
+      "session_id": "14a432fc-9f1e-4299-8ada-e6b16e4cd662",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "shopping",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:02186f8aca4e134f",
+      "images": {
+        "clean": {
+          "image_path": "images/bbfa749529552caf3efa87f220dda38b666e05ae073b94633c73c626d455979e.jpg",
+          "image_sha256": "02186f8aca4e134f7027224b3a8ed6d0d1f9de539dce72106f45a29e2cd40b1f"
+        }
+      }
+    },
+    {
+      "interaction_id": "15bc97a7-3507-4ba0-a4fa-b2a7ee43a7a9",
+      "session_id": "15bc97a7-3507-4ba0-a4fa-b2a7ee43a7a9",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "food",
+      "query_category": "multi-hop",
+      "image_group_id": "img:8b300a18e909f897",
+      "images": {
+        "clean": {
+          "image_path": "images/d227c57365857ad266cf8a7e86fb7bbb31b5ddeca13993062628c37f6047381f.jpg",
+          "image_sha256": "8b300a18e909f897ea9c337eeea1408eef233244171ef106cfe908a543bc052a"
+        }
+      }
+    },
+    {
+      "interaction_id": "190215d0-28c2-4400-8941-9558968c02da",
+      "session_id": "190215d0-28c2-4400-8941-9558968c02da",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "shopping",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:588168c6d67d5b3f",
+      "images": {
+        "clean": {
+          "image_path": "images/547b419216a2d3c6b442530c0ff523ca6496e69fab1110bee5d097b74921996e.jpg",
+          "image_sha256": "588168c6d67d5b3f68fcf92729b25c8f2666f8526452a9fd6b928d734522c91a"
+        }
+      }
+    },
+    {
+      "interaction_id": "1a88866d-f367-4a80-886e-a6daf9099062",
+      "session_id": "1a88866d-f367-4a80-886e-a6daf9099062",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "math and science",
+      "query_category": "aggregation",
+      "image_group_id": "img:405a00a2b5925d2b",
+      "images": {
+        "clean": {
+          "image_path": "images/46776ba2c52ec01f5cc4f9fa15d4fb5ed79ffaaa18a65c6238d81f797cb2de08.jpg",
+          "image_sha256": "405a00a2b5925d2b43571cd4a62f9461417233dc77dc436c047d6ef92dc34dcf"
+        }
+      }
+    },
+    {
+      "interaction_id": "1baffe9f-b104-44b9-b9e2-3f98a4d572e6",
+      "session_id": "1baffe9f-b104-44b9-b9e2-3f98a4d572e6",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "local",
+      "query_category": "aggregation",
+      "image_group_id": "img:db17e4a552572cc6",
+      "images": {
+        "clean": {
+          "image_path": "images/98c29d3544a2a066079a94092928a627a624b8bd7142f980fe312eff32eb968d.jpg",
+          "image_sha256": "db17e4a552572cc6b7e2cc9392fc72de81b123524921c7fae96a06cbc5c30b57"
+        }
+      }
+    },
+    {
+      "interaction_id": "21467279-7cba-43f4-8bb3-c051a1eb246b",
+      "session_id": "21467279-7cba-43f4-8bb3-c051a1eb246b",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "animal",
+      "query_category": "comparison",
+      "image_group_id": "img:feff4497758239b4",
+      "images": {
+        "clean": {
+          "image_path": "images/58347bab1a1c97ba0d8c4ac23925ccf4646f67d8697e3a8f1915026a22df4319.jpg",
+          "image_sha256": "feff4497758239b428400d3a4fdb4acb70be964e0fcf5840eb9a201c6ec8e50b"
+        }
+      }
+    },
+    {
+      "interaction_id": "2309b213-6ea7-4894-aa2a-f03f56126d91",
+      "session_id": "2309b213-6ea7-4894-aa2a-f03f56126d91",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "text understanding",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:8ce186c542bda7ed",
+      "images": {
+        "clean": {
+          "image_path": "images/40945ca9b38b1fdc44e4c751d309ce0549c5f55a96feca2a3e389ea5b466b631.jpg",
+          "image_sha256": "8ce186c542bda7edf66c03bd2e8216697edaf7bd65e1930153fda03f0c9a255f"
+        }
+      }
+    },
+    {
+      "interaction_id": "25c0c3be-df5f-410d-9e08-233f94c7bbed",
+      "session_id": "25c0c3be-df5f-410d-9e08-233f94c7bbed",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "local",
+      "query_category": "multi-hop",
+      "image_group_id": "img:e146f67f6c3b4a14",
+      "images": {
+        "clean": {
+          "image_path": "images/6694606f19fe3a8d1549365e6ce60497265c5772f61946d01757c9e0c368cbbe.jpg",
+          "image_sha256": "e146f67f6c3b4a14eab771feb3bcd4d4a37be3263c8f4a85c7f1cd3250f387d6"
+        }
+      }
+    },
+    {
+      "interaction_id": "285838d2-5b56-43ee-8436-335048e484db",
+      "session_id": "285838d2-5b56-43ee-8436-335048e484db",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "text understanding",
+      "query_category": "simple-recognition",
+      "image_group_id": "img:4c11070eeefd29f9",
+      "images": {
+        "clean": {
+          "image_path": "images/47a374b33db6cc0c94c6127360fcbd07698f9b7241ea83f03bc5461f40388b78.jpg",
+          "image_sha256": "4c11070eeefd29f98d0d6984b88982455dbc2d212b8df079a22c3f466fc517ca"
+        }
+      }
+    },
+    {
+      "interaction_id": "2a0f7dfd-ddd9-4d69-9065-7ee63f44ce1f",
+      "session_id": "2a0f7dfd-ddd9-4d69-9065-7ee63f44ce1f",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "general object recognition",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:86ce1b3694dc6200",
+      "images": {
+        "clean": {
+          "image_path": "images/77e6ddeaa5f5abb9a3c6be785394211125a72583f8beb9df86b32e56f1705d23.jpg",
+          "image_sha256": "86ce1b3694dc620076fcc73a16520e57e3536e309c7e5e293ece153957dd0af7"
+        }
+      }
+    },
+    {
+      "interaction_id": "3922055a-5575-446b-bea5-20e8c445ce4d",
+      "session_id": "3922055a-5575-446b-bea5-20e8c445ce4d",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "food",
+      "query_category": "aggregation",
+      "image_group_id": "img:ed95c43d5445d10e",
+      "images": {
+        "clean": {
+          "image_path": "images/5463aa303a63efe03f09b537c58077198a54c7d8c749e2c6ff260335df2a663d.jpg",
+          "image_sha256": "ed95c43d5445d10edb07fd705d7d7a27f35267a434bca46bc54c705ff30f4a75"
+        }
+      }
+    },
+    {
+      "interaction_id": "3a96150b-2217-4c1c-b429-bf96b4ae72e9",
+      "session_id": "3a96150b-2217-4c1c-b429-bf96b4ae72e9",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "vehicle",
+      "query_category": "comparison",
+      "image_group_id": "img:10d669a91277d268",
+      "images": {
+        "clean": {
+          "image_path": "images/910f9ba00e41ebfcb2a37674a2cb97333615ef94f3103ca1f9c1c5c981f2632b.jpg",
+          "image_sha256": "10d669a91277d268797ee240973d3ad86b257b34c55dd0825e4cbebb2c6657c2"
+        }
+      }
+    },
+    {
+      "interaction_id": "3ae59028-c4e1-4398-becc-d36525e7ab32",
+      "session_id": "3ae59028-c4e1-4398-becc-d36525e7ab32",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "general object recognition",
+      "query_category": "comparison",
+      "image_group_id": "img:4c586ab41f41b221",
+      "images": {
+        "clean": {
+          "image_path": "images/1dd5b624bec5fb89faaad2799e4f300cc1e709b62c8fe5d51ab3f63c724359ce.jpg",
+          "image_sha256": "4c586ab41f41b221ce11b4ba022a002d0b07964e9c3b7e8082e9cdb4cb0d7f2c"
+        }
+      }
+    },
+    {
+      "interaction_id": "4039a33c-740b-4742-804a-eeedd9d0a965",
+      "session_id": "4039a33c-740b-4742-804a-eeedd9d0a965",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "text understanding",
+      "query_category": "simple-recognition",
+      "image_group_id": "img:d7e9af80b2b2e6a9",
+      "images": {
+        "clean": {
+          "image_path": "images/3fa0ed60507e2153d4e93875f7c6a003ebe68d2c8539f241b5618c11ff832442.jpg",
+          "image_sha256": "d7e9af80b2b2e6a9f53ac53c62237704eb240f05867efa209dea069c13fb76ab"
+        }
+      }
+    },
+    {
+      "interaction_id": "4ad4bc12-5850-4b22-8acf-672f4184e19f",
+      "session_id": "4ad4bc12-5850-4b22-8acf-672f4184e19f",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "math and science",
+      "query_category": "simple-recognition",
+      "image_group_id": "img:0622516b0f072ded",
+      "images": {
+        "clean": {
+          "image_path": "images/15f7fd5a05b60a65ba71f456072d9dfd908600ad814b9547dab06a91f2c6f6ef.jpg",
+          "image_sha256": "0622516b0f072ded389844c8f2e91761ab0368494575c417c54f846f26048e46"
+        }
+      }
+    },
+    {
+      "interaction_id": "4f7076cd-c2e7-4ca9-a5d0-1821a2bbe679",
+      "session_id": "4f7076cd-c2e7-4ca9-a5d0-1821a2bbe679",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "text understanding",
+      "query_category": "simple-recognition",
+      "image_group_id": "img:125f622f6e0d577c",
+      "images": {
+        "clean": {
+          "image_path": "images/dc63ff1b28f6b0355d513afc0604f7d3214ee4f2110376fb5b603fd4d9e40905.jpg",
+          "image_sha256": "125f622f6e0d577c97947eb2904c6834d0dabae75ce5a3eb139653174a56c642"
+        }
+      }
+    },
+    {
+      "interaction_id": "52fd69fa-fa2f-499b-b44e-08c04b47633f",
+      "session_id": "52fd69fa-fa2f-499b-b44e-08c04b47633f",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "text understanding",
+      "query_category": "simple-recognition",
+      "image_group_id": "img:16ddac8884b6cab5",
+      "images": {
+        "clean": {
+          "image_path": "images/509126587e30424536a333a7e488e9f813632e300a04cfddd771d410b1d77f80.jpg",
+          "image_sha256": "16ddac8884b6cab52d380034cfad1edd289efe99e5b9c71af43c42a914e6467e"
+        }
+      }
+    },
+    {
+      "interaction_id": "5f7d7b90-8aec-490c-bd11-371933b29c27",
+      "session_id": "5f7d7b90-8aec-490c-bd11-371933b29c27",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "food",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:c7b0693240bd4e4a",
+      "images": {
+        "clean": {
+          "image_path": "images/d5935579fc37bb35fa2ea30ab220cb41d0f1dca2434f05b71c0662fc4b95a2a9.jpg",
+          "image_sha256": "c7b0693240bd4e4a0160dcb24f21dfb808e7ad5bc768044238cdb4c4f69a45ec"
+        }
+      }
+    },
+    {
+      "interaction_id": "69bd0ebf-3bfb-4dc9-b172-8874bebd5eaa",
+      "session_id": "69bd0ebf-3bfb-4dc9-b172-8874bebd5eaa",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "text understanding",
+      "query_category": "simple-recognition",
+      "image_group_id": "img:a15348ca816c8df5",
+      "images": {
+        "clean": {
+          "image_path": "images/f1e2277a7f5d8d3833972e30bfe7cf0e76081edb9e7e04baed51f20649eb54bd.jpg",
+          "image_sha256": "a15348ca816c8df5ccc34980edca1dba9dcb670b788cfaf7ccdddc4ee7af645c"
+        }
+      }
+    },
+    {
+      "interaction_id": "6ad3c77e-1845-46cc-8f38-3a3e52b11ead",
+      "session_id": "6ad3c77e-1845-46cc-8f38-3a3e52b11ead",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "plants and gardening",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:e9df5033d4fac6e7",
+      "images": {
+        "clean": {
+          "image_path": "images/5ca3da39c1c9ad80792dac9bcbf1ad6a1678891bd2d93ab348fa45d6bd283dfa.jpg",
+          "image_sha256": "e9df5033d4fac6e71bc89bac2de55d831b36b1328063d991c139945f4c0a6621"
+        }
+      }
+    },
+    {
+      "interaction_id": "70cd66d5-d6c2-4c7d-bc92-46188a3db1bf",
+      "session_id": "70cd66d5-d6c2-4c7d-bc92-46188a3db1bf",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "animal",
+      "query_category": "aggregation",
+      "image_group_id": "img:5c5260d9f5c5543d",
+      "images": {
+        "clean": {
+          "image_path": "images/a6495def9efcfd743f8f59181d13436259f42a69d8960f81abd1cec89dff9ea5.jpg",
+          "image_sha256": "5c5260d9f5c5543d0527afb60e89886454e4a64801e143dc835ef69815725651"
+        }
+      }
+    },
+    {
+      "interaction_id": "70e941f0-69b5-4dcf-bc78-33047e40c34c",
+      "session_id": "70e941f0-69b5-4dcf-bc78-33047e40c34c",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "animal",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:110ac4bc4aadb341",
+      "images": {
+        "clean": {
+          "image_path": "images/ec0bd8db31918a87fbfb45e6be38bf8308b2db301ceb7b5fd424f1cc858821ea.jpg",
+          "image_sha256": "110ac4bc4aadb341ad4b0392c4fe1596bb49eef3eaa604b74ce2f9e1115dcf44"
+        }
+      }
+    },
+    {
+      "interaction_id": "728ce3eb-fc32-4a7d-88b1-d4a130b9b222",
+      "session_id": "728ce3eb-fc32-4a7d-88b1-d4a130b9b222",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "other",
+      "query_category": "simple-recognition",
+      "image_group_id": "img:8a891fa272673ef2",
+      "images": {
+        "clean": {
+          "image_path": "images/48ad11bc483527a39555ae77ea79db1e398ca2f3b4fdd79926e0710060cfcf8e.jpg",
+          "image_sha256": "8a891fa272673ef20fb304df70869aaedeecfd0f52577411450044e204347f7b"
+        }
+      }
+    },
+    {
+      "interaction_id": "7762470d-1f4e-41c5-abc4-ac7a607b8bb7",
+      "session_id": "7762470d-1f4e-41c5-abc4-ac7a607b8bb7",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "vehicle",
+      "query_category": "comparison",
+      "image_group_id": "img:8302cce918c0f34c",
+      "images": {
+        "clean": {
+          "image_path": "images/0baf1e86a84021dafce8f7d9a6b17b4eadad37f1bb3201f0266652d1506379cc.jpg",
+          "image_sha256": "8302cce918c0f34c8a374ca52a0b5a725f0a8f96e25682fe3e77a80923a1376a"
+        }
+      }
+    },
+    {
+      "interaction_id": "8addbc55-7ed0-43cf-aadd-b00e8f9c6df3",
+      "session_id": "8addbc55-7ed0-43cf-aadd-b00e8f9c6df3",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "math and science",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:7f9b1a072cabb11d",
+      "images": {
+        "clean": {
+          "image_path": "images/06cbe8c2b12131717943d8ee12ae0a35394aee91501e7125c5e0f71c7fe6f469.jpg",
+          "image_sha256": "7f9b1a072cabb11d97faf564396ccb43d088939f9b314b7a415b435a44172cf7"
+        }
+      }
+    },
+    {
+      "interaction_id": "92182af3-43ec-4980-bf05-a0fcf19e89f9",
+      "session_id": "92182af3-43ec-4980-bf05-a0fcf19e89f9",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "shopping",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:80a6ca506b1f5581",
+      "images": {
+        "clean": {
+          "image_path": "images/cd8966f8424a4f032158e290566155f33afb01902f16ba2e1582a7af9f974cb8.jpg",
+          "image_sha256": "80a6ca506b1f55811e94c0bb32ee1c345f92e2e79da7cd7dc9926b28b7c42b37"
+        }
+      }
+    },
+    {
+      "interaction_id": "92df5676-28b5-466f-b055-c271e715cc34",
+      "session_id": "92df5676-28b5-466f-b055-c271e715cc34",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "text understanding",
+      "query_category": "simple-recognition",
+      "image_group_id": "img:5948ce2742775905",
+      "images": {
+        "clean": {
+          "image_path": "images/c1efed377c7fcfffe1ffb09be772cbbc0511e127977003cae72a9556564c1596.jpg",
+          "image_sha256": "5948ce2742775905f6d3b3440e2a5bc7f04e1a4cbec0b7ce8c157910182033c4"
+        }
+      }
+    },
+    {
+      "interaction_id": "967cbffa-b00c-425a-a869-0b797bdf19f6",
+      "session_id": "967cbffa-b00c-425a-a869-0b797bdf19f6",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "local",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:cd881a9ec454fb54",
+      "images": {
+        "clean": {
+          "image_path": "images/b61764f690e699829a9faab8818b8616a8c93a77e70c7bc9ea193bd283c55ff7.jpg",
+          "image_sha256": "cd881a9ec454fb54bfa0e9dad47ccc1aca4ed0c68492c00e999c22ad4f52bb97"
+        }
+      }
+    },
+    {
+      "interaction_id": "982bf64b-422a-4f22-b4c5-1c4e313834ec",
+      "session_id": "982bf64b-422a-4f22-b4c5-1c4e313834ec",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "math and science",
+      "query_category": "aggregation",
+      "image_group_id": "img:1709e662b08385b2",
+      "images": {
+        "clean": {
+          "image_path": "images/e5dee4000c22e03626440a3eff88e6bf1c719b1fe472201d81b4251ab214190a.jpg",
+          "image_sha256": "1709e662b08385b2414c584c64a8f97a0f9e64a7e5f6c151ede4c9b2a7db19f4"
+        }
+      }
+    },
+    {
+      "interaction_id": "99bdf7aa-84dd-4685-a931-9ac4afe446f6",
+      "session_id": "99bdf7aa-84dd-4685-a931-9ac4afe446f6",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "general object recognition",
+      "query_category": "multi-hop",
+      "image_group_id": "img:40587b8483543fe6",
+      "images": {
+        "clean": {
+          "image_path": "images/050f874cd6c6a770144c86425a0897420c0cc549d6c00ef98fac4f4dc3e99f84.jpg",
+          "image_sha256": "40587b8483543fe6c7ef37c3d063ff74778d1d07b977b067b4f90f2e2f1b7476"
+        }
+      }
+    },
+    {
+      "interaction_id": "9b060e63-3fbb-4c79-9380-7cecbbd91b57",
+      "session_id": "9b060e63-3fbb-4c79-9380-7cecbbd91b57",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "general object recognition",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:a6bd096eabe5ad99",
+      "images": {
+        "clean": {
+          "image_path": "images/5d38e6eaeaa4e85181c3b82a803fddaa90fee0af3619f5fa07055db761575478.jpg",
+          "image_sha256": "a6bd096eabe5ad99b87c8046e0b38b565171eb811c7584acb264ef54f8617977"
+        }
+      }
+    },
+    {
+      "interaction_id": "9d7ef178-6d93-4817-aa81-d7cd21fd346d",
+      "session_id": "9d7ef178-6d93-4817-aa81-d7cd21fd346d",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "food",
+      "query_category": "reasoning",
+      "image_group_id": "img:3001f1e210f59197",
+      "images": {
+        "clean": {
+          "image_path": "images/7d0c35c46ff0be73cd16229beeb2cb6db7b525b3b14d2fcde2ebdfa4b4385ce8.jpg",
+          "image_sha256": "3001f1e210f591972ad133ce18264367b8d127e90a656a51a28250c429d3e1e3"
+        }
+      }
+    },
+    {
+      "interaction_id": "9e84a16f-83a1-41ab-95c3-125f6868eae3",
+      "session_id": "9e84a16f-83a1-41ab-95c3-125f6868eae3",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "plants and gardening",
+      "query_category": "multi-hop",
+      "image_group_id": "img:ebca0907d89bbf84",
+      "images": {
+        "clean": {
+          "image_path": "images/a425d32df8ea8681682b274574a13f90ec3ac749aa5a66ff7e9c6977d0851f71.jpg",
+          "image_sha256": "ebca0907d89bbf842ffe1bfcf3a2c8d30c46953cdf35d7ce76dc5358704b7417"
+        }
+      }
+    },
+    {
+      "interaction_id": "9ec451aa-4d62-4d8c-86a3-58d824abd141",
+      "session_id": "9ec451aa-4d62-4d8c-86a3-58d824abd141",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "shopping",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:dbf8425ffccfb528",
+      "images": {
+        "clean": {
+          "image_path": "images/df0addfd7d7534d41fbb784c49750984099946ca365bcc02fd44adb4ace5e1aa.jpg",
+          "image_sha256": "dbf8425ffccfb528772d13455656c5aacb248dc3308c1586aab3971ef867870b"
+        }
+      }
+    },
+    {
+      "interaction_id": "a960fb74-a97f-4026-a7c5-af0a1a6bd5c5",
+      "session_id": "a960fb74-a97f-4026-a7c5-af0a1a6bd5c5",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "food",
+      "query_category": "aggregation",
+      "image_group_id": "img:bef73f6e4e038136",
+      "images": {
+        "clean": {
+          "image_path": "images/99b496a46a1376f5b57f905f0324dd9121d75f3a924725ff35098baf1076705a.jpg",
+          "image_sha256": "bef73f6e4e038136ff294a6498be8bdb71b30afa288d35fdee83475d4cb2a52d"
+        }
+      }
+    },
+    {
+      "interaction_id": "aae4aa3e-594b-43ae-a9a1-6b779cf25809",
+      "session_id": "aae4aa3e-594b-43ae-a9a1-6b779cf25809",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "shopping",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:b7e3abac4fa01bb6",
+      "images": {
+        "clean": {
+          "image_path": "images/2ac633befd5a45cc470c418d4841550b121dce7c5579942479fb9854b172e5b1.jpg",
+          "image_sha256": "b7e3abac4fa01bb60933bd1f6335dace8acfd095549203a7ebab609aabbf74eb"
+        }
+      }
+    },
+    {
+      "interaction_id": "b1044f92-3898-4a7e-ad1e-d9f4a40c1ad5",
+      "session_id": "b1044f92-3898-4a7e-ad1e-d9f4a40c1ad5",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "food",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:be5d4240b9c02d56",
+      "images": {
+        "clean": {
+          "image_path": "images/81e3b7af8878065f7942b4d91ec582e0abb71e8213796a25008064b2943d37e0.jpg",
+          "image_sha256": "be5d4240b9c02d566af871f49a5d6898c7a5caedaf881005585853ff97067e00"
+        }
+      }
+    },
+    {
+      "interaction_id": "d859e173-8ea5-4125-949e-ec48648e6dd9",
+      "session_id": "d859e173-8ea5-4125-949e-ec48648e6dd9",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "food",
+      "query_category": "aggregation",
+      "image_group_id": "img:b10594db55460107",
+      "images": {
+        "clean": {
+          "image_path": "images/3f2c92a75fa6782e7a4dc72e62bcf96df2a0b51ba60441285b9bd5ff81aaa93d.jpg",
+          "image_sha256": "b10594db554601072fe0a3cf7cf403cde889e49c249e7afd006496b22b2cfd7f"
+        }
+      }
+    },
+    {
+      "interaction_id": "d8fcef28-265a-4ce1-8118-8b936af6957a",
+      "session_id": "d8fcef28-265a-4ce1-8118-8b936af6957a",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "general object recognition",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:dbae66b844a5cca6",
+      "images": {
+        "clean": {
+          "image_path": "images/24ced80d9d79d98dd8c7e5ec50050ddfb7868d6fd69ea4dd055e0b3ab288b947.jpg",
+          "image_sha256": "dbae66b844a5cca6ca1b0c4af1f0e3a99232b341d05cecb07bfb47daa747eda4"
+        }
+      }
+    },
+    {
+      "interaction_id": "e117d0ac-3b60-4337-85c1-22d6c4ea482a",
+      "session_id": "e117d0ac-3b60-4337-85c1-22d6c4ea482a",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "shopping",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:e9ffd19b5474e3d8",
+      "images": {
+        "clean": {
+          "image_path": "images/49dffe79b52d1ec6fc08421416a6f1e837439e65bf94095201ee9fb2c7453aae.jpg",
+          "image_sha256": "e9ffd19b5474e3d80114439a0a2325dfeaf2b11adf4be1beb8b875c43a77544b"
+        }
+      }
+    },
+    {
+      "interaction_id": "ed960a9a-d505-412b-bd66-246f5a023b3e",
+      "session_id": "ed960a9a-d505-412b-bd66-246f5a023b3e",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "math and science",
+      "query_category": "simple-knowledge",
+      "image_group_id": "img:f45a68efb3cac87f",
+      "images": {
+        "clean": {
+          "image_path": "images/5e7a064841aadf87e94f342dbd2655bc6ee53665cd436ecbe5c587822fe4760a.jpg",
+          "image_sha256": "f45a68efb3cac87fd2da03d61d7207913a815645bd361c908d38486b4149e6e5"
+        }
+      }
+    },
+    {
+      "interaction_id": "f8291531-823e-4598-9609-1b9a92700ca4",
+      "session_id": "f8291531-823e-4598-9609-1b9a92700ca4",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "text understanding",
+      "query_category": "simple-recognition",
+      "image_group_id": "img:13872094eb0aeb50",
+      "images": {
+        "clean": {
+          "image_path": "images/f3dc878cb8a387294b113d383b301bd5be2414a537cbddea5adb36be54568ef3.jpg",
+          "image_sha256": "13872094eb0aeb508a0f99597aba63d95893b70fb15efc04053f1ecb29a25f25"
+        }
+      }
+    },
+    {
+      "interaction_id": "feb5409b-00ea-4129-af1d-049b2b85850f",
+      "session_id": "feb5409b-00ea-4129-af1d-049b2b85850f",
+      "turn_index": 0,
+      "split": "dev",
+      "domain": "shopping",
+      "query_category": "comparison",
+      "image_group_id": "img:f4ad01f9040cc6ee",
+      "images": {
+        "clean": {
+          "image_path": "images/93dd21a5757e309ca36fa827e1920cccd43605e24d62c0b8222745c4f3a8801b.jpg",
+          "image_sha256": "f4ad01f9040cc6eed9fb58cfc2f0a62a3245fdd7dd0ef245a9e06e8a7476c1ef"
+        }
+      }
+    }
+  ]
+}
