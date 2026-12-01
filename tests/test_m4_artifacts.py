@@ -123,6 +123,44 @@ class M4ArtifactTests(unittest.TestCase):
         self.assertIn("predictions", report["missing_stages"])
         self.assertFalse(report["formal_ready"])
 
+    def test_final_visual_web_candidates_can_change_by_image_variant(self):
+        manifest, _ = self.six_variant_manifest()
+        manifest_hash = file_sha256(self.root / "manifest.json")
+        image_hash = manifest["samples"][0]["images"]["clean"]["image_sha256"]
+        plan = json.loads((ROOT / "experiments/m4/plan.json").read_text(encoding="utf-8"))
+        plan["retrieval"].update(pipeline="champion_inspired_v1", web_top_k=3)
+        plan_path = self.root / "plan_final.json"
+        plan_path.write_text(json.dumps(plan), encoding="utf-8")
+        evidence = []
+        for row in self.read("evidence"):
+            if row["condition_id"] != "vision_web_none":
+                continue
+            for variant in ("clean", "blur"):
+                item = copy.deepcopy(row)
+                item.update(
+                    manifest_sha256=manifest_hash,
+                    image_variant=variant,
+                    web_query_scope="image",
+                    web_query_image_sha256=image_hash,
+                    search_queries=[{"kind": "original", "text": row["query"], "status": "ok", "hits": 1}],
+                )
+                item["candidates"]["image"] = []
+                item["candidates"]["web"][0]["doc_id"] = f"web-{variant}"
+                item["selected"] = item["candidates"]["web"]
+                evidence.append(item)
+        self.write("evidence", evidence)
+        args = [
+            "--condition", "vision_web_none", "--variant", "clean", "--variant", "blur",
+            "--evidence", str(self.root / "evidence.jsonl"),
+        ]
+        code, report = self.run_check(full=False, extra=[*args, "--plan", str(plan_path)])
+        self.assertEqual(0, code, report)
+        evidence[0]["web_query_image_sha256"] = None
+        self.write("evidence", evidence)
+        code, report = self.run_check(full=False, extra=[*args, "--plan", str(plan_path)])
+        self.assertEqual(1, code, report)
+        self.assertIn("Web query scope does not match the image variant", str(report["errors"]))
+
     def test_explicit_six_variant_scope_rejects_missing_strong_image(self):
         original, variants = self.six_variant_manifest()
         extra = ["--condition", "vision_web_none"]

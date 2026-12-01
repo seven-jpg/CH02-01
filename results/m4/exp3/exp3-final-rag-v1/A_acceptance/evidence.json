@@ -1,0 +1,49 @@
+{
+  "schema_version": "m4.v1",
+  "checked_at_utc": "2026-12-01T17:14:01.079553+00:00",
+  "valid": true,
+  "formal_ready": false,
+  "structural_handoff_complete": false,
+  "errors": [],
+  "warnings": [
+    {
+      "code": "partial",
+      "detail": "Only supplied stages checked; remaining stages await handoff."
+    }
+  ],
+  "missing_stages": [
+    "answers (A/E only)",
+    "requests",
+    "predictions",
+    "scores"
+  ],
+  "counts": {
+    "data": {
+      "questions": 138,
+      "sessions": 30,
+      "expected_condition_rows": 138
+    },
+    "evidence": {
+      "rows": 138,
+      "statuses": {
+        "ok": 138
+      }
+    }
+  },
+  "input_files_sha256": {
+    "data\\processed\\m4\\multi_eval\\manifest.json": "4ac37ca1003061d4cd597f857d950caafacbd85a39b0da5bf293f6792d68605b",
+    "experiments\\m4\\conditions.json": "ebd1bdaddf81fecedba4630c928b8c56cf95a77bff5febdaff2e4de0b7bde2fb",
+    "results\\m4\\exp3\\exp3-final-rag-v1\\C_retrieval\\plan_final.json": "952d0dd54130bb2eee7c8528e3c49a6ef308fc5cc98a6b789b9ec26575120db7",
+    "data\\processed\\m4\\multi_eval\\questions.jsonl": "e6b6f0f8847bcb4d19aa27043e0c7d4c798de67223389b1ee3c19532863a1dc1",
+    "results\\m4\\exp3\\exp3-final-rag-v1\\C_retrieval\\evidence.jsonl": "b9f309d0bba4e85a9c87e0c63cc58d0c1d4e87264bee14f12f1c843cb077200d"
+  },
+  "unverified_checks": [
+    "Dataset/index/provider provenance and real API transmission require source records.",
+    "Image hashes check bytes; full image decoding remains B/C/D's responsibility.",
+    "Summary semantic fidelity, judge correctness and tokenizer truncation require D/E checks.",
+    "Formal configuration freeze and development-only parameter choice need the freeze record.",
+    "History/summary prompt templates and actual provider transmission need D's adapter audit.",
+    "Adaptive quality values must be traced back to B's measured images; this checker verifies declared values and quotas."
+  ],
+  "technical_failures": 0
+}

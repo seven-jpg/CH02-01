@@ -276,6 +276,8 @@ class Checker:
         shared = {}
         web_queries = {}
         pools = {}
+        web_scopes = {}
+        final_retrieval = (self.plan or {}).get("retrieval", {}).get("pipeline") == "champion_inspired_v1"
         for key, row in self.rows["evidence"].items():
             condition = self.conditions[key[0]]
             candidates = row.get("candidates")
@@ -302,6 +304,29 @@ class Checker:
                 raise ContractError("Retrieval query must be the unchanged current question")
             if condition["evidence_mode"] == "web" and any(d["source"] != "web" for d in row["selected"]):
                 raise ContractError("Web condition uses Image-KG evidence")
+            web_key = (key[1],)
+            web_value = candidates["web"]
+            if final_retrieval:
+                scope = row.get("web_query_scope")
+                queries = row.get("search_queries")
+                if scope not in ("image", "text") or web_scopes.setdefault(key[0], scope) != scope:
+                    raise ContractError("Final retrieval needs a consistent Web query scope per condition")
+                image_sha = self.samples[key[1]]["images"][key[2]]["image_sha256"] if scope == "image" else None
+                if row.get("web_query_image_sha256") != image_sha:
+                    raise ContractError("Web query scope does not match the image variant")
+                if (not isinstance(queries, list) or not 1 <= len(queries) <= 4
+                        or any(not isinstance(query, dict) or not nonempty(query.get("text"))
+                               or query.get("kind") not in ("original", "grounded", "keywords")
+                               or query.get("status") not in ("ok", "empty", "error")
+                               or type(query.get("hits")) is not int or not 0 <= query["hits"] <= 6
+                               for query in queries)
+                        or queries[0]["kind"] != "original" or queries[0]["text"] != row["query"]
+                        or (scope == "text" and any(query["kind"] == "grounded" for query in queries))):
+                    raise ContractError("Final retrieval needs audited search queries starting with the original question")
+                web_key = (key[1], key[2] if scope == "image" else None, scope)
+                web_value = (candidates["web"], queries)
+            elif "web_query_scope" in row:
+                raise ContractError("Use the final retrieval plan with final evidence")
             if self.plan and row["status"] in ("ok", "empty"):
                 self.check_evidence_budget(key, row, condition)
             if row["status"] in ("ok", "empty"):
@@ -309,14 +334,20 @@ class Checker:
                 if share_key in shared and shared[share_key] != row["selected"]:
                     raise ContractError("Same evidence mode uses different documents across conditions")
                 shared[share_key] = row["selected"]
-                if key[1] in web_queries and web_queries[key[1]] != candidates["web"]:
-                    raise ContractError("Web candidates differ for the same raw question")
-                web_queries[key[1]] = candidates["web"]
+                if web_key in web_queries and web_queries[web_key] != web_value:
+                    reason = "same retrieval scope" if final_retrieval else "same raw question"
+                    raise ContractError(f"Web candidates differ for the {reason}")
+                web_queries[web_key] = web_value
                 if condition["evidence_mode"] != "web":
                     pool_key = key[1:]
                     if pool_key in pools and pools[pool_key] != candidates:
                         raise ContractError("Fixed/adaptive conditions must share candidate pools")
                     pools[pool_key] = candidates
+        if len(set(web_scopes.values())) > 1 and (
+            "vision_web_none" in web_scopes or web_scopes.get("text_web_none") != "text"
+            or any(scope != "image" for name, scope in web_scopes.items() if name != "text_web_none")
+        ):
+            raise ContractError("Mixed text/image retrieval is reserved for the text-to-fusion ablation")
 
     def check_evidence_budget(self, key, row, condition):
         retrieval = self.plan.get("retrieval")

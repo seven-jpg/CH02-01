@@ -1,0 +1,47 @@
+{
+  "candidate_rows": 138,
+  "conditions": [
+    "text_web_none"
+  ],
+  "evidence_rows": 138,
+  "failed_web_queries": 0,
+  "final_retrieval": {
+    "ground_web_with_image": false,
+    "max_queries": 4,
+    "reranker": {
+      "config.json": "289adf7ada1eb6b4afa7589a48a032d45a076cf2e46dcdb3b4cabc33be14f708",
+      "model.safetensors": "ced967c45fd1902eb92716c9ceeca7c95a936770ea9db611f5a841b926e33fbd",
+      "sentencepiece.bpe.model": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865",
+      "special_tokens_map.json": "d5469a60db23249c7f8945013d78df30b44b6bf686c6bb4740f4223f77b1b535",
+      "tokenizer.json": "9eb652ac4e40cc093272bbbe0f55d521cf67570060227109b5cdc20945a4489e",
+      "tokenizer_config.json": "a1d6bc8734a6f635dc158508bef000f8e2e5a759c7d92f984b2c86e5ff53425b"
+    },
+    "strategy": "champion_inspired_v1",
+    "web_evidence_limit": 3,
+    "web_hits_per_query": 6
+  },
+  "finished_at": "2026-12-01T17:12:36.604094+00:00",
+  "manifest_sha256": "4ac37ca1003061d4cd597f857d950caafacbd85a39b0da5bf293f6792d68605b",
+  "plan_sha256": "952d0dd54130bb2eee7c8528e3c49a6ef308fc5cc98a6b789b9ec26575120db7",
+  "quality_sha256": null,
+  "query_kinds": {
+    "keywords": 133,
+    "original": 138
+  },
+  "questions_sha256": "e6b6f0f8847bcb4d19aa27043e0c7d4c798de67223389b1ee3c19532863a1dc1",
+  "retrieval_config_sha256": "f7e24e80266b3d45cf04eb61f5581e786dbc6dee4c3b2a6f888b49931ece6120",
+  "reused_candidate_rows": 0,
+  "reused_image_rows": 0,
+  "run_id_prefix": "exp3-final-rag-v1",
+  "schema_version": "m4.v1",
+  "source_candidates": null,
+  "source_candidates_sha256": null,
+  "status_counts": {
+    "ok": 138
+  },
+  "technical_failures": 0,
+  "unique_web_searches": 263,
+  "variants": [
+    "clean"
+  ]
+}
