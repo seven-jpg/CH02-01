@@ -53,6 +53,14 @@ def summary(index=1, records=None):
 
 
 class M4HistoryTests(unittest.TestCase):
+    def test_strong_variants_can_use_shared_no_history_entry(self):
+        for variant in ("blur_strong", "low_light_strong"):
+            with self.subTest(variant=variant):
+                result = build_history(current(image_variant=variant), [], strategy="none",
+                                       token_counter=synthetic_count, max_history_tokens=1000)
+                self.assertEqual("ok", result["status"])
+                self.assertEqual([], result["messages"])
+
     def test_first_turn_is_empty_in_every_strategy(self):
         for strategy in ("none", "full", "summary", "window2"):
             result = build(0, strategy)

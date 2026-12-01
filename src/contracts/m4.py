@@ -12,7 +12,7 @@ from src.contracts.m3 import (
 )
 
 SCHEMA_VERSION = "m4.v1"
-IMAGE_VARIANTS = ("clean", "blur", "occlusion", "low_light")
+IMAGE_VARIANTS = ("clean", "blur", "blur_strong", "low_light", "low_light_strong", "occlusion")
 HISTORY_STRATEGIES = ("none", "full", "summary", "window2")
 EVIDENCE_MODES = ("web", "fusion_fixed", "fusion_adaptive")
 STATUSES = ("ok", "error", "blocked")

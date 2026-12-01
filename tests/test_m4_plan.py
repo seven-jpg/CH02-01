@@ -50,10 +50,30 @@ class M4PlanTests(unittest.TestCase):
 
     def test_workload_counts_reuse_and_summary_calls(self):
         result = estimate_calls(self.plan)
-        self.assertEqual(1670, result["total_excluding_exp5_dev_retries_and_judge"])
+        self.assertEqual(1970, result["total_excluding_exp5_dev_retries_and_judge"])
         self.assertEqual(120, result["generation_calls"]["exp2_summaries"])
-        self.assertEqual(300, result["generation_calls"]["exp4_new_if_clean_reused"])
+        self.assertEqual(500, result["generation_calls"]["exp4_new_if_clean_reused"])
+        self.assertEqual(300, result["generation_calls"]["exp6_new_upper_bound"])
         self.assertFalse(estimate_calls(self.plan, turns=140)["turn_count_is_estimate"])
+
+    def test_reduced_workload_keeps_all_six_variants(self):
+        self.plan["active_scale"] = "reduced"
+        result = estimate_calls(self.plan)
+        self.assertEqual(200, result["generation_calls"]["exp4_new_if_clean_reused"])
+        self.assertEqual(120, result["generation_calls"]["exp6_new_upper_bound"])
+
+    def test_partial_or_duplicate_robustness_variants_rejected(self):
+        for experiment in ("exp4", "exp6"):
+            for mutation in ("missing", "duplicate"):
+                with self.subTest(experiment=experiment, mutation=mutation):
+                    plan = copy.deepcopy(self.plan)
+                    variants = next(e["variants"] for e in plan["experiments"] if e["experiment_id"] == experiment)
+                    if mutation == "missing":
+                        variants.remove("blur_strong")
+                    else:
+                        variants.append("blur_strong")
+                    with self.assertRaises(ContractError):
+                        validate_plan(plan, self.conditions)
 
     def quality_rows(self):
         return [{"split": "dev", "image_variant": "clean", "manifest_sha256": "a" * 64,

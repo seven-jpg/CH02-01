@@ -14,7 +14,7 @@ from typing import Any
 from src.contracts.m3 import (
     ContractError, config_sha256, file_sha256, find_secret_keys, load_json,
 )
-from src.contracts.m4 import is_sha256, reference_fields
+from src.contracts.m4 import IMAGE_VARIANTS, is_sha256, reference_fields
 
 EXPECTED = {
     "text_web_none": (False, "web", "none"),
@@ -25,7 +25,7 @@ EXPECTED = {
     "vision_fusion_window2": (True, "fusion_fixed", "window2"),
     "vision_adaptive_none": (True, "fusion_adaptive", "none"),
 }
-VARIANTS = ["clean", "blur", "occlusion", "low_light"]
+VARIANTS = list(IMAGE_VARIANTS)
 # source_dev/target_dev/quality_dev are manifest roles, not split values.
 DEV_SPLITS = {"dev"}
 
@@ -57,8 +57,11 @@ def validate_plan(plan: dict, conditions: dict) -> None:
         ids = exp.get("conditions", [])
         _require(bool(ids) and len(ids) == len(set(ids)) and set(ids) <= set(EXPECTED), "Invalid experiment conditions")
         _require(bool(exp.get("manifest_roles")), "Manifest roles required")
-        _require(bool(exp.get("variants")) and set(exp["variants"]) <= set(VARIANTS), "Unknown image variant")
-    _require(plan.get("image_variants") == VARIANTS, "Expected four image variants")
+        variants = exp.get("variants", [])
+        _require(bool(variants) and len(variants) == len(set(variants)) and set(variants) <= set(VARIANTS), "Unknown or repeated image variant")
+        if exp["experiment_id"] in ("exp4", "exp6"):
+            _require(set(variants) == set(VARIANTS), "Experiments 4 and 6 require all six image variants")
+    _require(plan.get("image_variants") == VARIANTS, "Expected six shared image variants")
     profiles = plan.get("scale_profiles", {})
     _require(plan.get("active_scale") in profiles, "Unknown active scale")
     for size in profiles.values():
@@ -123,10 +126,13 @@ def estimate_calls(plan: dict, *, turns: int | None = None) -> dict:
     sessions = size["multi_sessions"]
     turn_count = turns if turns is not None else sessions * 5
     _require(type(turn_count) is int and turn_count >= sessions, "Total multi-turn question count cannot be below session count")
+    experiments = {exp["experiment_id"]: exp for exp in plan["experiments"]}
+    exp4 = experiments["exp4"]
+    exp6 = experiments["exp6"]
     calls = {"exp1": 3 * size["single_questions"], "exp2_answers": 4 * turn_count,
              "exp2_summaries": turn_count - sessions, "exp3_new": turn_count,
-             "exp4_new_if_clean_reused": 6 * size["robust_questions"],
-             "exp6_new_upper_bound": 4 * size["robust_questions"]}
+             "exp4_new_if_clean_reused": len(exp4["conditions"]) * sum(v != "clean" for v in exp4["variants"]) * size["robust_questions"],
+             "exp6_new_upper_bound": len(exp6["variants"]) * size["robust_questions"]}
     return {"scale": plan["active_scale"], "sizes": size, "multi_turn_count": turn_count,
             "turn_count_is_estimate": turns is None, "generation_calls": calls,
             "total_excluding_exp5_dev_retries_and_judge": sum(calls.values()),

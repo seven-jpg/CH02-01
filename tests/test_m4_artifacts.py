@@ -78,6 +78,78 @@ class M4ArtifactTests(unittest.TestCase):
         code, report = self.run_check(full=False, extra=["--require-complete"])
         self.assertEqual(1, code)
 
+    def six_variant_manifest(self):
+        """Synthetic byte/path fixtures only, not actual image perturbations."""
+        variants = ("clean", "blur", "blur_strong", "low_light", "low_light_strong", "occlusion")
+        path = self.root / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        original = (self.root / "images/fixture.png").read_bytes()
+        for variant in variants[1:]:
+            image = self.root / "images" / f"{variant}.png"
+            image.write_bytes(original)
+            for sample in manifest["samples"]:
+                sample["images"][variant] = {
+                    "image_path": f"images/{variant}.png",
+                    "image_sha256": file_sha256(image),
+                }
+        self.save_data_manifest(manifest)
+        return manifest, variants
+
+    def save_data_manifest(self, manifest):
+        path = self.root / "manifest.json"
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        questions = self.read("questions")
+        for row in questions:
+            row["manifest_sha256"] = file_sha256(path)
+        self.write("questions", questions)
+
+    def test_strong_variants_are_accepted_by_cli(self):
+        self.six_variant_manifest()
+        for variant in ("blur_strong", "low_light_strong"):
+            with self.subTest(variant=variant):
+                code, report = self.run_check(full=False, extra=[
+                    "--condition", "vision_web_none", "--variant", variant])
+                self.assertEqual(0, code, report)
+                self.assertEqual(2, report["counts"]["data"]["expected_condition_rows"])
+
+    def test_six_variant_data_handoff_counts_all_conditions(self):
+        _, variants = self.six_variant_manifest()
+        extra = ["--condition", "vision_web_none", "--condition", "vision_fusion_none"]
+        for variant in variants:
+            extra.extend(["--variant", variant])
+        code, report = self.run_check(full=False, extra=extra)
+        self.assertEqual(0, code, report)
+        self.assertEqual(24, report["counts"]["data"]["expected_condition_rows"])
+        self.assertIn("predictions", report["missing_stages"])
+        self.assertFalse(report["formal_ready"])
+
+    def test_explicit_six_variant_scope_rejects_missing_strong_image(self):
+        original, variants = self.six_variant_manifest()
+        extra = ["--condition", "vision_web_none"]
+        for variant in variants:
+            extra.extend(["--variant", variant])
+        for missing in ("blur_strong", "low_light_strong"):
+            with self.subTest(missing=missing):
+                manifest = copy.deepcopy(original)
+                del manifest["samples"][-1]["images"][missing]
+                self.save_data_manifest(manifest)
+                code, report = self.run_check(full=False, extra=extra)
+                self.assertEqual(1, code, report)
+                self.assertIn("Selected variant missing", str(report["errors"]))
+
+    def test_strong_variant_image_hash_must_match_actual_file(self):
+        self.six_variant_manifest()
+        for variant in ("blur_strong", "low_light_strong"):
+            with self.subTest(variant=variant):
+                image = self.root / "images" / f"{variant}.png"
+                original = image.read_bytes()
+                image.write_bytes(b"altered synthetic strong-variant image")
+                code, report = self.run_check(full=False, extra=[
+                    "--condition", "vision_web_none", "--variant", variant])
+                self.assertEqual(1, code, report)
+                self.assertIn("Image bytes", str(report["errors"]))
+                image.write_bytes(original)
+
     def test_synthetic_cannot_pass_complete_acceptance(self):
         self.assertEqual(1, self.run_check(extra=["--require-complete"])[0])
 

@@ -18,8 +18,10 @@
   "image_variants": [
     "clean",
     "blur",
-    "occlusion",
-    "low_light"
+    "blur_strong",
+    "low_light",
+    "low_light_strong",
+    "occlusion"
   ],
   "generation": {
     "provider": null,
@@ -83,11 +85,11 @@
     "token_counter_id": null
   },
   "perturbations": {
-    "status": "proposed_before_dev",
+    "status": "agreed_2026-12-01_pending_artifact_verification",
     "resize_policy": "keep_original_dimensions; if provider requires conversion B exports one shared version before hashing",
     "blur": {
       "method": "PIL.ImageFilter.GaussianBlur",
-      "radius_pixels": 3
+      "radius_pixels": 0.42
     },
     "occlusion": {
       "method": "center_rectangle",
@@ -102,9 +104,20 @@
     },
     "low_light": {
       "method": "PIL.ImageEnhance.Brightness",
+      "factor": 0.58
+    },
+    "output_format": "PNG",
+    "protocol_id": "normal_six_variants_20261201",
+    "blur_strong": {
+      "method": "PIL.ImageFilter.GaussianBlur",
+      "radius_pixels": 2
+    },
+    "low_light_strong": {
+      "method": "PIL.ImageEnhance.Brightness",
       "factor": 0.35
     },
-    "output_format": "PNG"
+    "independent_from_clean": true,
+    "calibration_note": "Light variants reference dataset quality statistics, not official corruption parameters or a reproduced distribution. B supplies the recalibration script, dev IDs and measurements; scores need not decrease."
   },
   "cross_domain": {
     "source_domain": null,
@@ -240,8 +253,10 @@
       "variants": [
         "clean",
         "blur",
-        "occlusion",
-        "low_light"
+        "blur_strong",
+        "low_light",
+        "low_light_strong",
+        "occlusion"
       ],
       "reuse_clean_from": "exp1"
     },
@@ -276,8 +291,10 @@
       "variants": [
         "clean",
         "blur",
-        "occlusion",
-        "low_light"
+        "blur_strong",
+        "low_light",
+        "low_light_strong",
+        "occlusion"
       ],
       "reuse_fixed_from": "exp4"
     }
@@ -289,5 +306,16 @@
     "results_due": "2026-12-03",
     "slides_and_rehearsal": "2026-12-04",
     "presentation": "2026-12-05"
+  },
+  "robust_sampling": {
+    "source_manifest_role": "single_eval",
+    "source_image_quality": "normal",
+    "seed": 42,
+    "selection_owner": "B 林一方; A verifies manifest",
+    "count_from": "scale_profiles[active_scale].robust_questions",
+    "method": "sort eligible interaction_id strings, then Python random.Random(seed).sample; record actual IDs and source manifest hash",
+    "dev_eval_disjoint_by": "interaction_id/session_id/image_group_id/clean image hash",
+    "insufficient_candidates": "stop_and_report; do_not_fill_with_non_normal",
+    "selection_uses_model_scores": false
   }
 }

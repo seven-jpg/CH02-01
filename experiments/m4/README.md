@@ -16,3 +16,5 @@
 数据目录统一使用 `data/processed/m4/single_eval/`、`multi_eval/`、`robust_eval/`、`source_dev/`、`target_dev/`、`target_test/`、`quality_dev/`。这些名字是清单角色，行内 `split` 仍为 `dev` 或 `eval`。
 
 详细交接见[组长代码说明](../../docs/M4_execution/06_组长代码交付与运行.md)和[总分工](../../docs/M4_execution/00_总分工与交接计划.md)。各自实验产物做齐后交下一环节，共用配置在正式运行前统一冻结。
+
+2026年12月1日，实验4与6改为 normal 子集的六种图片版本。下游先读[六版本更新说明](../../docs/M4_execution/实验4与6_六版本更新说明.md)，同步代码、参数和数据清单后再运行。
