@@ -1,0 +1,107 @@
+{
+  "cache": {
+    "candidate_source": null,
+    "candidate_source_sha256": null,
+    "image_hit": 0,
+    "image_miss": 50,
+    "image_skipped": 0,
+    "resumed_candidate_rows": 0,
+    "web_hit": 0,
+    "web_miss": 50
+  },
+  "candidate_rows": 50,
+  "condition_counts": {
+    "vision_fusion_none": 50,
+    "vision_web_none": 50
+  },
+  "conditions": "experiments\\m4\\conditions.json",
+  "conditions_selected": [
+    "vision_web_none",
+    "vision_fusion_none"
+  ],
+  "conditions_sha256": "956d037ac147048c7de232622630dd160bdbdfb94eeb890d3ba2817cd35e7701",
+  "degraded_rows": 0,
+  "duration_s": 103.899,
+  "environment": {
+    "Pillow": "11.0.0",
+    "chromadb": "1.5.9",
+    "cpu_logical": 24,
+    "cragmm-search-pipeline": "0.5.1",
+    "cuda_available": true,
+    "cuda_version": "12.8",
+    "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "huggingface-hub": "1.26.1",
+    "numpy": "2.4.5",
+    "peak_working_set_mb": 7948.6,
+    "platform": "win32",
+    "python": "3.11.13",
+    "ram_available_gb": 1.07,
+    "ram_total_gb": 15.78,
+    "torch": "2.8.0+cu128",
+    "transformers": "5.14.1"
+  },
+  "finished_at": "2026-12-01T16:55:06.070107+00:00",
+  "image": {
+    "clip_path": "D:\\CH02-01\\search_indices\\clip_vit_large_patch14_336",
+    "collection_name": "image_embeddings",
+    "index_path": "D:\\CH02-01\\search_indices\\image_index_working",
+    "index_repo": "crag-mm-2025/image-search-index-public-test",
+    "index_revision": "7c270e0d828478df5f3361ba09d196a529898bd6",
+    "model_id": "openai/clip-vit-large-patch14-336",
+    "model_revision": "ce19dc912ca5cd21c8a653c79e251e808ccabcd1",
+    "score_kind": "similarity",
+    "text_template": "entity_name_plus_attributes_v1",
+    "top_k": 1
+  },
+  "manifest": "data\\processed\\m4\\target_test\\manifest.json",
+  "manifest_sha256": "a3826e30df392b77c8c3d26d5e9b630d7f1bf2ac954bf722264851fe81ae768e",
+  "outputs": {
+    "candidates": "results\\m4\\exp5\\target_test\\C_retrieval\\candidates.jsonl",
+    "evidence": "results\\m4\\exp5\\target_test\\C_retrieval\\evidence.jsonl",
+    "failures": "results\\m4\\exp5\\target_test\\C_retrieval\\failures.jsonl",
+    "reuse_map": "results\\m4\\exp5\\target_test\\C_retrieval\\reuse_map.json"
+  },
+  "plan": "experiments\\m4\\plan.json",
+  "plan_sha256": "356d4216dc2200d79e4acdc169f5fa3aa06c6189705c954814ad02903a1a758b",
+  "quality": null,
+  "questions": "data\\processed\\m4\\target_test\\questions.jsonl",
+  "questions_selected": 50,
+  "retrieval_config": "experiments\\m4\\retrieval.json",
+  "retrieval_config_sha256": "34cd12d0493da9e96be4883452477d5d74552c16ca89ef9a7d83b10d320052f8",
+  "rows_expected": 100,
+  "rows_written": 100,
+  "run_ids": {
+    "vision_fusion_none": "exp5-targettest-v1-vision_fusion_none",
+    "vision_web_none": "exp5-targettest-v1-vision_web_none"
+  },
+  "schema_version": "m4.v1",
+  "source_status_counts": {
+    "image:not_requested": 50,
+    "image:ok": 50,
+    "web:empty": 2,
+    "web:ok": 98
+  },
+  "stage": "retrieval",
+  "started_at": "2026-12-01T16:53:22.172155+00:00",
+  "status_counts": {
+    "empty": 1,
+    "ok": 99
+  },
+  "technical_failures": 0,
+  "variant_counts": {
+    "clean": 100
+  },
+  "variants_selected": [
+    "clean"
+  ],
+  "web": {
+    "collection_name": "web_search_embeddings",
+    "encoder_id": "BAAI/bge-large-en-v1.5",
+    "encoder_revision": "d4aa6901d3a41ba39fb536a557fa166f842b0e09",
+    "index_path": "D:\\CH02-01\\search_indices\\index_working",
+    "index_repo": "crag-mm-2025/web-search-index-public-test",
+    "index_revision": "bd32162ffb21626994ad86ab147793561ba8fad2",
+    "score_kind": "similarity",
+    "top_k": 1
+  }
+}
