@@ -1,0 +1,37 @@
+{
+  "schema_version": "m4.v1",
+  "web": {
+    "top_k": 1,
+    "index_repo": "crag-mm-2025/web-search-index-public-test",
+    "index_revision": "bd32162ffb21626994ad86ab147793561ba8fad2",
+    "encoder_id": "BAAI/bge-large-en-v1.5",
+    "encoder_revision": "d4aa6901d3a41ba39fb536a557fa166f842b0e09",
+    "collection_name": "web_search_embeddings",
+    "hnsw_space_expected": "cosine",
+    "score_kind": "similarity",
+    "max_length": 512,
+    "pooling": "mean",
+    "normalize": true,
+    "query_prefix": "",
+    "dedupe_by_chunk_prefix": true,
+    "rerank": false,
+    "live_web_fetch": false,
+    "retry_max": 0
+  },
+  "image": {
+    "top_k": 1,
+    "index_repo": "crag-mm-2025/image-search-index-public-test",
+    "index_revision": "7c270e0d828478df5f3361ba09d196a529898bd6",
+    "collection_name": "image_embeddings",
+    "model_id": "openai/clip-vit-large-patch14-336",
+    "model_revision": "ce19dc912ca5cd21c8a653c79e251e808ccabcd1",
+    "hnsw_space_expected": "cosine",
+    "score_kind": "similarity",
+    "text_template": "entity_name_plus_attributes_v1",
+    "retry_max": 0
+  },
+  "runtime": {
+    "device": "auto",
+    "score_decimals": 6
+  }
+}

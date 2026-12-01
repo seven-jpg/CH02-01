@@ -1,4 +1,4 @@
-﻿# Python
+# Python
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -22,6 +22,9 @@ env/
 
 # CRAG-MM datasets / retrieval resources
 search_indices/
+# Downloaded M4 large assets (image Chroma index + CLIP weights)
+search_indices/image_index_working/
+search_indices/clip_vit_large_patch14_336/
 
 # Model weights
 checkpoints/
