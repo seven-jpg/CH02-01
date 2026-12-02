@@ -26,7 +26,7 @@ EXPECTED = {
     "vision_adaptive_none": (True, "fusion_adaptive", "none"),
 }
 VARIANTS = list(IMAGE_VARIANTS)
-GENERATION_SNAPSHOT_EXPERIMENTS = {"exp1", "exp2", "exp3", "exp4", "exp5"}
+GENERATION_SNAPSHOT_EXPERIMENTS = {"exp1", "exp2", "exp3", "exp4", "exp5", "exp6"}
 # source_dev/target_dev/quality_dev are manifest roles, not split values.
 DEV_SPLITS = {"dev"}
 
@@ -337,10 +337,12 @@ def snapshot(plan_path: Path, conditions_path: Path, manifests: dict[str, Path],
     if generation_inputs is not None:
         _require(len(experiments) == 1 and experiments[0] in GENERATION_SNAPSHOT_EXPERIMENTS
                  and set(generation_inputs) == {"questions", "evidence"},
-                 "A generation snapshot requires one experiment from exp1 through exp5, questions and evidence")
+                 "A generation snapshot requires one experiment from exp1 through exp6, questions and evidence")
         if generation_role is None and len(required_roles) == 1:
             generation_role = required_roles[0]
         _require(generation_role in required_roles, "Specify which experiment manifest role the generation inputs belong to")
+        _require(experiments != ["exp6"] or generation_role == "robust_eval",
+                 "Exp6 generation uses robust_eval; quality_dev is for threshold calibration")
         pending = [item for item in pending if not item["field"].startswith("evaluation.")]
         if experiments == ["exp3"]:
             # Only the new text condition runs here; history outputs come from exp2.
