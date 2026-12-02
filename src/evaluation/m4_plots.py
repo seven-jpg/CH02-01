@@ -15,6 +15,8 @@ LABELS = {
     "vision_fusion_window2": "Last two turns",
 }
 TEAL, GOLD = "#007b78", "#d77828"
+VARIANT_LABELS = {"clean": "Clean", "blur": "Blur", "blur_strong": "Strong blur",
+                  "low_light": "Low light", "low_light_strong": "Strong low light", "occlusion": "Occlusion"}
 
 
 def quality(ax, analysis, metric, groups, labels):
@@ -93,37 +95,77 @@ def deltas(ax, pairs, metric, *, show_labels):
         ax.tick_params(axis="y", left=False, labelleft=False)
 
 
+def robustness(ax, analysis, metric, variants, labels):
+    factor = 100 if metric == "accuracy" else 1
+    for condition, color in zip(analysis["conditions"], (TEAL, GOLD)):
+        pairs = analysis["perturbation_pairs"][condition]
+        points = [pairs[variant][metric + "_delta"] for variant in variants]
+        values = [float("nan") if point is None else point * factor for point in points]
+        ax.plot(labels, values, "o-", color=color, label=LABELS[condition])
+    ax.axhline(0, color="#566572", linewidth=0.8)
+    ax.set_title("Accuracy change (pp)" if metric == "accuracy" else "Truthfulness change", loc="left")
+    ax.tick_params(axis="x", labelrotation=18)
+    ax.legend(frameon=False, fontsize=8)
+
+
 def render(analysis, path):
     if path.exists():
         raise ContractError("Choose a new path for the comparison PNG")
 
-    import matplotlib
+    try:
+        import matplotlib
+    except ModuleNotFoundError as exc:
+        if exc.name != "matplotlib":
+            raise
+        raise ContractError(
+            "Plotting requires Matplotlib. Run python -m pip install matplotlib or use --no-plot."
+        ) from exc
     matplotlib.use("Agg")
     from matplotlib import pyplot as plt
 
     experiment = analysis["experiment_id"]
     groups = analysis["conditions"]
     labels = [LABELS[group] for group in groups]
+    if experiment == "exp1" and analysis.get("web_query_uses_image"):
+        labels[0] = "No image sent + Web"
     with plt.rc_context({"axes.spines.top": False, "axes.spines.right": False,
                          "axes.titleweight": "bold", "axes.labelcolor": "#263746",
                          "xtick.color": "#263746", "ytick.color": "#263746", "font.size": 10}):
         fig, axes = plt.subplots(2 if experiment == "exp2" else 1, 2,
                                  figsize=(11, 7.0 if experiment == "exp2" else 3.6),
                                  layout="constrained")
-        if experiment == "exp3":
+        if experiment == "exp4":
+            fig.suptitle("Experiment 4 | Paired change from clean images", fontweight="bold")
+            variants = [variant for variant in analysis["variants"] if variant != "clean"]
+            counts = [[analysis["perturbation_pairs"][group][variant]["common_scored"] for group in groups]
+                      for variant in variants]
+            labels = [VARIANT_LABELS[variant] for variant in variants]
+            if len({count for pair in counts for count in pair}) == 1:
+                caption = f"Each point uses {counts[0][0]} questions scored on both image versions."
+            else:
+                labels = [f"{label}\nn=" + " / ".join(map(str, pair)) for label, pair in zip(labels, counts)]
+                caption = "Counts show questions scored on both image versions, in legend order."
+            fig.supxlabel(caption, fontsize=9)
+            for ax, metric in zip(axes, ("accuracy", "truthfulness")):
+                robustness(ax, analysis, metric, variants, labels)
+        elif experiment == "exp3":
             fig.suptitle("Experiment 3 | Ablation on the same multi-turn questions", fontweight="bold")
             for ax, metric in zip(axes, ("accuracy", "truthfulness")):
                 deltas(ax, analysis["scopes"]["all"]["pairs"], metric, show_labels=metric == "accuracy")
         else:
-            title = "Experiment 1 | Image and retrieval contributions" if experiment == "exp1" else (
-                "Experiment 2 | Answer quality and generation cost"
-            )
+            titles = {"exp1": "Experiment 1 | Image and retrieval contributions",
+                      "exp2": "Experiment 2 | Answer quality and generation cost",
+                      "exp5": "Experiment 5 | " + analysis.get("manifest_role", "").replace("_", " ")}
+            title = titles[experiment]
             fig.suptitle(title, fontweight="bold")
             if experiment == "exp2":
                 labels[0] = "No history"
             else:
-                fig.supxlabel(f"Expected questions per condition: {analysis['scopes']['all']['groups'][groups[0]]['expected']}",
-                               fontsize=9)
+                expected = analysis["scopes"]["all"]["groups"][groups[0]]["expected"]
+                caption = f"Expected questions per condition: {expected}"
+                if experiment == "exp1" and analysis.get("web_query_uses_image"):
+                    caption += "  |  Web retrieval uses image cues."
+                fig.supxlabel(caption, fontsize=9)
             for ax, metric in zip(axes.flat, ("accuracy", "truthfulness")):
                 quality(ax, analysis, metric, groups, labels)
             if experiment == "exp2":

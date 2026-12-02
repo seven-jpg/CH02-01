@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Score M4 experiments 1–3 with a shared, resumable judge ledger."""
+"""Score M4 experiments 1–5 with a shared, resumable judge ledger."""
 from __future__ import annotations
 
 import argparse
@@ -20,7 +20,9 @@ from src.contracts.m4 import (
     ContractError, SCHEMA_VERSION, canonical_json, config_sha256, file_sha256, load_json, read_jsonl,
     query_sha256, row_key,
 )
-from src.evaluation.m4 import Handoff, relative, score_row, verify_scores
+from src.evaluation.m4 import (
+    Handoff, SCORING_EXPERIMENTS, check_target_method, relative, score_domain, score_row, verify_scores,
+)
 from src.evaluation.score import Judge, load_tokenizer, local_settings, validate_config, write_new
 
 
@@ -31,12 +33,14 @@ RECOVERY_HINT = "Rebuild offline with the same judge ledger and a fresh --output
 
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--experiment", required=True, choices=("exp1", "exp2", "exp3"))
+    p.add_argument("--experiment", required=True, choices=SCORING_EXPERIMENTS)
     for name in ("run-dir", "snapshot", "cache"):
         p.add_argument("--" + name, required=True, type=Path)
     p.add_argument("--data-root", type=Path, default=Path("data/processed/m4"))
     p.add_argument("--config", type=Path, default=Path("experiments/m3/evaluation_4096.json"))
     p.add_argument("--source-run-dir", type=Path)
+    p.add_argument("--target-selection", type=Path, help="Frozen development choices for experiment 5 target_test")
+    p.add_argument("--evidence", type=Path, help="Selected evidence file bound by the target_test snapshot")
     p.add_argument("--output-dir", type=Path, help="Defaults to E_evaluation in the run directory")
     p.add_argument("--preflight", action="store_true")
     p.add_argument("--allow-paid-api", action="store_true")
@@ -127,7 +131,9 @@ def execute(args):
     config_hash = config_sha256(config)
     settings = local_settings(config)
     tokenizer = load_tokenizer(settings)
-    handoff = Handoff(args.experiment, args.run_dir, args.snapshot, args.data_root, args.source_run_dir)
+    handoff = Handoff(args.experiment, args.run_dir, args.snapshot, args.data_root, args.source_run_dir,
+                      target_selection=args.target_selection, evidence_path=args.evidence)
+    check_target_method(handoff, config_hash)
     planned = handoff.plan["evaluation"]
     for plan_key, config_key in (("response_max_tokens", "response_max_tokens"),
                                  ("response_tokenizer", "response_tokenizer"),
@@ -174,7 +180,7 @@ def execute(args):
         if args.allow_paid_api:
             locks.enter_context(exclusive(cache_lock))
             identity = {
-                "experiment_id": args.experiment, "source_generation_run_id": args.run_dir.name,
+                "experiment_id": args.experiment, "source_generation_run_id": handoff.generation_run_id,
                 "evaluation_config_sha256": config_hash, "input_sha256": handoff.hashes,
                 "ledger_location_sha256": ledger_location_sha256(cache, output),
             }
@@ -223,9 +229,12 @@ def execute(args):
             if recovering:
                 raise ContractError(f"Partial export has unresolved judge inputs. {RECOVERY_HINT}")
             return 2
-        run_id = f"e-{args.run_dir.name}-{config['max_tokens']}-v1"
-        rows = {key: score_row(handoff.new_predictions[key], item, config_hash, run_id, results.get(item[3]))
-                for key, item in prepared.items()}
+        run_id = f"e-{handoff.generation_run_id}-{config['max_tokens']}-v1"
+        rows = {}
+        for key, item in prepared.items():
+            prediction = handoff.new_predictions[key]
+            rows[key] = score_row(prediction, item, config_hash, run_id, results.get(item[3]),
+                                  domain=score_domain(handoff, prediction))
         for key, row in original.items():
             rows[key] = {**row, "run_id": run_id,
                          "reused_from": {**handoff.reuse[key], "run_id": row["run_id"],
@@ -252,7 +261,7 @@ def execute(args):
                 write_new(output / name, payloads[name], jsonl=True)
         meta = {
             "schema_version": SCHEMA_VERSION, "experiment_id": args.experiment, "run_id": run_id,
-            "source_generation_run_id": args.run_dir.name, "evaluation_config_sha256": config_hash,
+            "source_generation_run_id": handoff.generation_run_id, "evaluation_config_sha256": config_hash,
             "evaluation_config": config,
             "runtime_versions": {name: version(name) for name in ("tokenizers", "openai", "python-dotenv")},
             "source_code_sha256": {name: file_sha256(ROOT / name) for name in

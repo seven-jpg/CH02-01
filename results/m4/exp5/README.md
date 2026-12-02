@@ -1,6 +1,88 @@
 # 实验5 跨域分析 结果
 
-本目录等待真实交付。配置和分工见[实验入口](../../../experiments/m4/exp5/README.md)。
+新版的两个开发集已完成 E 评分并分别选出 `vision_fusion_none`。E 已确认并冻结本次选择。D 在固定的 50 道目标域测试题上生成一次融合条件，E 再评分。两条选参路径共用该次测试成绩。 [选参交接](E_domain_selection.json) · [实验入口](../../../experiments/m4/exp5/README.md)
+
+## 新版开发集选参
+
+| 划分 | 条件 | 正确 / 错误 / 拒答 | 正确率 | Truthfulness | 是否选中 |
+| --- | --- | ---: | ---: | ---: | --- |
+| 来源域 text understanding | 有图＋Web | 6 / 24 / 0 | 20.00% | −0.600 | |
+| 来源域 text understanding | 有图＋固定融合 | 6 / 23 / 1 | 20.00% | −0.567 | 是 |
+| 目标域 vehicle | 有图＋Web | 4 / 26 / 0 | 13.33% | −0.733 | |
+| 目标域 vehicle | 有图＋固定融合 | 5 / 25 / 0 | 16.67% | −0.667 | 是 |
+
+各划分的共同评分分母为 30，覆盖率 100%，技术失败 0。优先选 Truthfulness 更高的条件，持平时依次看更低错误率、是否为有图＋Web。来源域的正确数持平，融合组少 1 个错误、多 1 个拒答，Truthfulness 增加 0.033。目标域的融合组 3 道错题改对、2 道对题改错，Truthfulness 增加 0.067。
+
+[来源域逐题评分](source_dev-final-rag-v1/E_evaluation/scores.jsonl) · [来源域图表](source_dev-final-rag-v1/E_evaluation/comparison.png) · [目标域逐题评分](target_dev-final-rag-v1/E_evaluation/scores.jsonl) · [目标域图表](target_dev-final-rag-v1/E_evaluation/comparison.png)
+
+## 目标测试交接
+
+冻结和评分使用两个开发集的清单与逐题评分重算选参，并逐条核对选中的 50 条融合证据。选参交接记录两份开发集生成快照的相对路径和 SHA-256，冻结时对照原评分元数据，并检查目标测试沿用相同的生成配置、检索配置和条件定义。 [选参交接](E_domain_selection.json) · [冻结快照](target_test-final-rag-v1/A_acceptance/generation_snapshot.json) · [选中证据](target_test-final-rag-v1/C_retrieval/evidence_selected.jsonl)
+
+从仓库根目录重新冻结时，显式使用目标测试运行目录内的 `plan_final.json`，并将快照写到新文件供复核。
+
+```powershell
+$run = 'results/m4/exp5/target_test-final-rag-v1'
+$data = 'data/processed/m4'
+$freeze = @(
+    '--experiment', 'exp5', '--role', 'target_test',
+    '--plan', "$run/C_retrieval/plan_final.json",
+    '--manifest', "source_dev=$data/source_dev/manifest.json",
+    '--manifest', "target_dev=$data/target_dev/manifest.json",
+    '--manifest', "target_test=$data/target_test/manifest.json",
+    '--questions', "$data/target_test/questions.jsonl",
+    '--target-selection', 'results/m4/exp5/E_domain_selection.json',
+    '--full-evidence', "$run/C_retrieval/evidence.jsonl",
+    '--evidence', "$run/C_retrieval/evidence_selected.jsonl",
+    '--output', "$run/A_acceptance/generation_snapshot_replay.json"
+)
+python -X utf8 -B scripts/m4_plan.py snapshot-generation @freeze
+```
+
+D 将请求、预测和生成配置交到本运行的 `D_generation/`。
+
+从仓库根目录运行以下 PowerShell 命令可重复预检。生成入口默认使用快照里的 `target_selected_conditions`。如显式传入 `--condition`，参数应覆盖冻结的全部条件。正式生成时按 D 的 Cloudflare 授权额度传入 `--max-api-requests`。
+
+```powershell
+$run = 'results/m4/exp5/target_test-final-rag-v1'
+$data = 'data/processed/m4'
+$params = @(
+    '--experiment', 'exp5', '--role', 'target_test',
+    '--run-id', 'exp5-target_test-final-rag-v1',
+    '--manifest', "$data/target_test/manifest.json",
+    '--questions', "$data/target_test/questions.jsonl",
+    '--evidence', "$run/C_retrieval/evidence_selected.jsonl",
+    '--snapshot', "$run/A_acceptance/generation_snapshot.json",
+    '--image-root', $data, '--output', "$run/D_generation"
+)
+python -X utf8 -B scripts/generate_m4.py run @params
+```
+
+E 收到目标测试预测后，评分和分析入口额外传入 `--target-selection results/m4/exp5/E_domain_selection.json` 和上面的 `--evidence` 路径。
+
+## 正式题的领域分布与得分
+
+使用新版实验 1 已评分的 100 道单轮题。每格为正确数 / 错误数 / 拒答数，两组均覆盖表中全部题目。样本少的领域只作描述。 [逐领域指标与配对](../exp1/exp1-final-rag-v1/E_evaluation/analysis.json)
+
+| 领域 | 题数 | 有图＋Web | 有图＋固定融合 |
+| --- | ---: | ---: | ---: |
+| animal | 8 | 3 / 5 / 0 | 3 / 5 / 0 |
+| book | 2 | 1 / 1 / 0 | 1 / 1 / 0 |
+| food | 12 | 1 / 11 / 0 | 2 / 10 / 0 |
+| general object recognition | 8 | 2 / 6 / 0 | 2 / 6 / 0 |
+| local | 14 | 2 / 12 / 0 | 3 / 11 / 0 |
+| math and science | 3 | 3 / 0 / 0 | 3 / 0 / 0 |
+| other | 6 | 1 / 5 / 0 | 1 / 5 / 0 |
+| plants and gardening | 17 | 2 / 15 / 0 | 2 / 15 / 0 |
+| shopping | 9 | 1 / 8 / 0 | 1 / 8 / 0 |
+| text understanding | 7 | 2 / 5 / 0 | 2 / 5 / 0 |
+| vehicle | 14 | 3 / 11 / 0 | 2 / 12 / 0 |
+
+表中有成绩的领域覆盖官方 13 类中的 11 类。所用 validation 中，`style and fashion` 和 `sports and games` 均为 0 题。 [M2 领域核查](../../../docs/M2/data_eda_template.md)
+
+开发集学到的配置仍要用独立测试集验证。以车辆为例，两组在开发集上的排序和实验 1 的 14 道正式车类题不同，两批题分开报告。
+
+来源域的一道公交题问红线和蓝线哪条站点更多。参考为红线 13 站、蓝线 7 站。有图 Web 答对方向却填错两条线的站数，融合组答“红线更多”，判对。车辆开发集有一道题问 Ford Transit 的油箱容量，参考 25 加仑。有图 Web 给出的数值判对，融合组沿 Image-KG 命中把车型具体化为 Ford Transit Connect，判错。 [公交 Web 请求](source_dev-final-rag-v1/D_generation/requests.jsonl#L50) · [公交融合请求](source_dev-final-rag-v1/D_generation/requests.jsonl#L20) · [车辆 Web 请求](target_dev-final-rag-v1/D_generation/requests.jsonl#L42) · [车辆融合请求](target_dev-final-rag-v1/D_generation/requests.jsonl#L12)
 
 每次完整实验使用独立 `<run_id>/` 子目录。目录中的运行编号与文件内记录保持可追溯；C/D/E 各阶段实际运行编号仍分别记录。D 的请求和预测必须使用同一个生成运行编号。
 
@@ -13,6 +95,6 @@
 
 B 的清单、题目、答案及图片位于共用数据目录，不复制到每个运行。图表与结论注明实际题数及覆盖率。阶段文件需完整覆盖本实验所选条件，技术失败保留明确状态。
 
-实验1正式结果可用于分领域分析或匹配的目标域测试，不能改作开发数据选参。两边选出同一配置时如实汇报。
+本次实验 1 的正式结果用于分领域统计。目标测试使用独立抽取的 50 题，两条选参路径共用同一次固定融合测试成绩。 [目标测试清单说明](../../../data/processed/m4/target_test/README.md)
 
 提交 Git 前清理 API 密钥、授权头及带签名 URL。大图片、索引和权重按组内数据渠道交接；本目录提交脱敏且适合版本管理的产物。带文件哈希的 JSON/JSONL 不要重新排版或改换行。新验收报告使用新文件名，避免覆盖已有输入和结果。

@@ -19,6 +19,8 @@
 
 每组覆盖率 100%，均无生成或评分技术失败。两列差值的共同评分分母分别为 138 和 108。第一步同时增加生成端图像输入和检索端 Image-KG，独立贡献见[实验 1](../../../exp1/exp1-k1-v1/E_evaluation/README.md)。552 条复用评分逐条核对了同题、图片版本、请求哈希、原预测哈希和评分配置。[逐题评分](scores.jsonl) · [统计与配对明细](analysis.json) · [消融图](comparison.png) · [生成复用映射](../D_generation/reuse_map.json) · [实验 2 原评分](../../../exp2/exp2-k1-v1/E_evaluation/scores.jsonl)
 
+全轮会话 Truthfulness 和官方提前停止 Truthfulness 均基于同一批 30 个完整会话。纯文本逐轮组两列分别为 −0.216 和 −0.091。 [五组会话分与成对差值](session_comparison.json)
+
 ## 案例
 
 **融合证据补齐建筑师**（`912a2c36-923d-41f9-8677-4fa95ca747c3`）。参考为 Moshe Safdie 设计 Habitat 67。纯文本 Web 实际收到美国最高法院网站的 “Building History” 片段，回答 “I don't know” 并说明检索文本没给建筑师，按拒答处理。融合组多收到 `image:20256:Habitat_67:37a3bfcb`，其中 “architect: Moshe Safdie”，生成答案与参考一致，裁判判对。[文本请求](../D_generation/requests.jsonl#L82) · [融合源请求](../../../exp2/exp2-k1-v1/D_generation/requests.jsonl#L358)

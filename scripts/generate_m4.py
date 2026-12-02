@@ -435,10 +435,7 @@ def batch(args):
                          and snapshot.get("generation_frozen") is True
                          and args.experiment in GENERATION_SNAPSHOT_EXPERIMENTS
                          and snapshot.get("selected_experiments") == [args.experiment]
-                         and generation_role == args.role
-                         and snapshot.get("generation_inputs") == {
-                             "questions": file_sha256(args.questions), "evidence": file_sha256(args.evidence),
-                         })
+                         and generation_role == args.role)
     fully_frozen = (snapshot.get("record_type") == "configuration_snapshot"
                     and snapshot.get("configuration_frozen") is True)
     if (not (fully_frozen or generation_frozen)
@@ -452,10 +449,28 @@ def batch(args):
         raise ContractError("Experiment/manifest role is not included in the snapshot")
     exp = experiments[0]
     available_conditions = exp.get("new_conditions", exp["conditions"]) if generation_frozen else exp["conditions"]
+    if args.experiment == "exp5" and args.role == "target_test":
+        if not (generation_frozen and is_sha256(snapshot.get("target_selection_sha256"))
+                and is_sha256(snapshot.get("target_full_evidence_sha256"))):
+            raise ContractError("Target test generation requires frozen development choices and precomputed evidence")
+        if "target_selected_conditions" in snapshot:
+            frozen_conditions = snapshot["target_selected_conditions"]
+            if (not isinstance(frozen_conditions, list) or not frozen_conditions
+                    or any(name not in available_conditions for name in frozen_conditions)
+                    or len(frozen_conditions) != len(set(frozen_conditions))):
+                raise ContractError("Invalid frozen target test conditions")
+            if args.condition and set(args.condition) != set(frozen_conditions):
+                raise ContractError("Explicit conditions must match the frozen target test selection")
+            available_conditions = frozen_conditions
+        elif not args.condition:
+            raise ContractError("Legacy target test snapshot requires explicit --condition or a refreshed snapshot")
     if not set(args.condition or available_conditions) <= set(available_conditions):
         raise ContractError("Condition is outside the frozen experiment")
     if not set(args.variant or exp["variants"]) <= set(exp["variants"]):
         raise ContractError("Image variant is outside the frozen experiment")
+    if generation_frozen and snapshot.get("generation_inputs") != {
+            "questions": file_sha256(args.questions), "evidence": file_sha256(args.evidence)}:
+        raise ContractError("Snapshot does not bind these questions and evidence")
     generation = plan["generation"]
     m3 = load_json(M3_GENERATION)
     supported = ({**m3, "provider": "cloudflare", "model": CLOUDFLARE_MODEL, "endpoint": CLOUDFLARE_ENDPOINT}

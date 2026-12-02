@@ -14,7 +14,7 @@ from typing import Any
 from src.contracts.m3 import (
     ContractError, config_sha256, file_sha256, find_secret_keys, load_json,
 )
-from src.contracts.m4 import IMAGE_VARIANTS, is_sha256, reference_fields
+from src.contracts.m4 import IMAGE_VARIANTS, SCHEMA_VERSION, is_sha256, read_jsonl, reference_fields, row_key
 
 EXPECTED = {
     "text_web_none": (False, "web", "none"),
@@ -213,8 +213,123 @@ def select_dev_condition(rows: list[dict], *, expected_ids: list[str]) -> dict:
             "rule": "highest truthfulness; lowest wrong rate; prefer vision_web_none"}
 
 
+def _validate_dev_configuration(handoff_dir: Path, dev_path: Path, entry: dict, dev: dict,
+                                target_snapshot: dict) -> None:
+    role = dev["manifest_role"]
+    evaluation = load_json(dev_path.with_name("evaluation.json"))
+    snapshot_input = evaluation["inputs"]["snapshot"]
+    _require(evaluation["experiment_id"] == "exp5"
+             and evaluation["source_generation_run_id"] == dev["source_generation_run_id"]
+             and evaluation["evaluation_config_sha256"] == dev["evaluation_config_sha256"]
+             and evaluation["inputs"]["manifest"]["sha256"] == dev["manifest_sha256"]
+             and evaluation["outputs_sha256"]["scores.jsonl"] == dev["scores_file_sha256"],
+             f"{role}: development evaluation metadata does not bind these scores")
+
+    relative_snapshot = Path(snapshot_input["path"])
+    snapshot_path = (dev_path.parent / relative_snapshot).resolve()
+    _require(not relative_snapshot.anchor and snapshot_path.is_relative_to(handoff_dir.resolve()),
+             f"{role}: development snapshot must be within the handoff directory")
+    reference = entry.get("generation_snapshot")
+    if reference is not None:
+        relative_reference = Path(reference["path"])
+        _require(not relative_reference.anchor and ".." not in relative_reference.parts
+                 and (handoff_dir / relative_reference).resolve() == snapshot_path
+                 and reference["sha256"] == snapshot_input["sha256"],
+                 f"{role}: development snapshot reference differs from the scoring input")
+    _require(snapshot_path.is_file() and file_sha256(snapshot_path) == snapshot_input["sha256"],
+             f"{role}: development generation snapshot is missing or its hash differs")
+    development = load_json(snapshot_path)
+    _require(development["record_type"] == "generation_snapshot" and development["generation_frozen"] is True
+             and development["selected_experiments"] == ["exp5"] and development["generation_manifest_role"] == role
+             and development["manifests"][role]["file_sha256"] == dev["manifest_sha256"]
+             and development["plan_sha256"] == config_sha256(development["plan"])
+             and development["conditions_sha256"] == config_sha256(development["conditions"]),
+             f"{role}: invalid development generation snapshot")
+    for section in ("generation", "retrieval"):
+        _require(development["plan"][section] == target_snapshot["plan"][section],
+                 f"{role}: target test {section} settings differ from development")
+    _require(development["conditions"] == target_snapshot["conditions"],
+             f"{role}: target test condition definitions differ from development")
+
+
+def validate_target_selection(path: Path, target_snapshot: dict, conditions: list[str], *,
+                              manifest_paths: dict[str, Path]) -> dict:
+    """Verify target selection and configuration against the scored development runs."""
+    manifests = target_snapshot["manifests"]
+    selection = load_json(path)
+    _require(isinstance(selection, dict) and not find_secret_keys(selection)
+             and selection.get("schema_version") == SCHEMA_VERSION
+             and selection.get("record_type") == "domain_selection_handoff"
+             and selection.get("experiment_id") == "exp5"
+             and is_sha256(selection.get("evaluation_config_sha256")),
+             "Invalid experiment 5 selection handoff")
+    target, by_role = selection["target_test"], selection["selections"]
+    _require(isinstance(target, dict) and isinstance(by_role, dict)
+             and set(by_role) == {"source_dev", "target_dev"}
+             and all(isinstance(entry, dict) for entry in by_role.values()),
+             "Target selection requires both development roles and a test selection")
+    selected = sorted({entry["selected_condition_id"] for entry in by_role.values()})
+    _require(target["selected_conditions"] == selected and set(selected) <= set(conditions)
+             and target["manifest_sha256"] == manifests["target_test"]["file_sha256"]
+             and target["n_questions"] == manifests["target_test"]["samples"]
+             and is_sha256(target["evidence_sha256"]),
+             "Target selection does not match the frozen test manifest and conditions")
+    for role, entry in by_role.items():
+        relative_path = Path(entry["path"])
+        _require(not relative_path.anchor and ".." not in relative_path.parts,
+                 f"{role}: selection file must be relative to the handoff directory")
+        dev_path = path.parent / relative_path
+        scores_path = dev_path.with_name("scores.jsonl")
+        _require(dev_path.is_file() and file_sha256(dev_path) == entry["sha256"],
+                 f"{role}: development selection file is missing or its hash differs")
+        _require(scores_path.is_file() and file_sha256(scores_path) == entry["scores_sha256"],
+                 f"{role}: development scores file is missing or its hash differs")
+        manifest_path = manifest_paths[role]
+        manifest_hash = manifests[role]["file_sha256"]
+        _require(file_sha256(manifest_path) == manifest_hash,
+                 f"{role}: development manifest differs from the snapshot")
+        dev = load_json(dev_path)
+        expected = {
+            "manifest_role": role, "manifest_sha256": manifest_hash,
+            "domain": entry["domain"], "selected_condition_id": entry["selected_condition_id"],
+            "scores_file_sha256": entry["scores_sha256"],
+            "evaluation_config_sha256": selection["evaluation_config_sha256"],
+        }
+        _require(isinstance(dev, dict) and entry["manifest_sha256"] == manifest_hash
+                 and all(dev.get(name) == value for name, value in expected.items()),
+                 f"{role}: development selection metadata differs from the handoff")
+        samples = load_json(manifest_path)["samples"]
+        scores = read_jsonl(scores_path)
+        recomputed = select_dev_condition(scores, expected_ids=[sample["interaction_id"] for sample in samples])
+        _require(recomputed["manifest_sha256"] == manifest_hash
+                 and all(sample["domain"] == recomputed["domain"] and sample["split"] == recomputed["split"]
+                         for sample in samples)
+                 and all(row.get("evaluation_config_sha256") == selection["evaluation_config_sha256"]
+                         for row in scores),
+                 f"{role}: development scores differ from the manifest or evaluation method")
+        _require(all(dev.get(name) == value for name, value in recomputed.items()),
+                 f"{role}: development selection differs from recomputed scores")
+        _validate_dev_configuration(path.parent, dev_path, entry, dev, target_snapshot)
+    return selection
+
+
+def validate_target_evidence(full_evidence: Path, selected_evidence: Path, target: dict) -> None:
+    """Require the exact selected rows from the bound full evidence file."""
+    _require(file_sha256(full_evidence) == target["evidence_sha256"],
+             "Target selection does not match the precomputed test evidence")
+    conditions = set(target["selected_conditions"])
+    original = [row for row in read_jsonl(full_evidence) if row["condition_id"] in conditions]
+    expected = {row_key(row): row for row in original}
+    actual = read_jsonl(selected_evidence)
+    _require(len(actual) == len(original) == len(expected) == target["n_questions"] * len(conditions)
+             and {row["condition_id"] for row in original} == conditions
+             and {row_key(row): row for row in actual} == expected,
+             "Target evidence must match the precomputed rows for the chosen conditions")
+
+
 def snapshot(plan_path: Path, conditions_path: Path, manifests: dict[str, Path], experiments: list[str],
-             *, generation_inputs: dict[str, Path] | None = None, generation_role: str | None = None) -> dict:
+             *, generation_inputs: dict[str, Path] | None = None, generation_role: str | None = None,
+             target_selection: Path | None = None, full_evidence: Path | None = None) -> dict:
     plan, conditions = load_json(plan_path), load_json(conditions_path)
     report = plan_report(plan, conditions, experiments)
     pending = report["pending_settings"]
@@ -230,6 +345,13 @@ def snapshot(plan_path: Path, conditions_path: Path, manifests: dict[str, Path],
         if experiments == ["exp3"]:
             # Only the new text condition runs here; history outputs come from exp2.
             pending = [item for item in pending if not item["field"].startswith("history.")]
+    target_generation = generation_inputs is not None and generation_role == "target_test"
+    if target_generation:
+        _require(target_selection is not None and full_evidence is not None,
+                 "Target test generation snapshot requires --target-selection and --full-evidence")
+    else:
+        _require(target_selection is None and full_evidence is None,
+                 "--target-selection and --full-evidence are only used for target_test generation")
     _require(not pending, "Settings are pending; run check and obtain the listed team inputs first")
     _require(set(manifests) == set(required_roles), "Bind exactly the selected experiments' required manifest roles")
     bound = {}
@@ -273,4 +395,13 @@ def snapshot(plan_path: Path, conditions_path: Path, manifests: dict[str, Path],
                       generation_frozen=True, scope="Binds generation settings, conditions and data. Evaluation remains separate.",
                       generation_manifest_role=generation_role,
                       generation_inputs={name: file_sha256(path) for name, path in generation_inputs.items()})
+    if target_selection is not None:
+        experiment = next(entry for entry in plan["experiments"] if entry["experiment_id"] == "exp5")
+        selection = validate_target_selection(target_selection, result, experiment["conditions"],
+                                              manifest_paths=manifests)
+        target = selection["target_test"]
+        validate_target_evidence(full_evidence, generation_inputs["evidence"], target)
+        result.update(target_selection_sha256=file_sha256(target_selection),
+                      target_full_evidence_sha256=target["evidence_sha256"],
+                      target_selected_conditions=target["selected_conditions"])
     return result

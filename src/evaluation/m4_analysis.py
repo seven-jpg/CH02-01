@@ -5,6 +5,7 @@ from collections import Counter, defaultdict
 from statistics import mean
 
 from src.contracts.m4 import ContractError, row_key
+from src.evaluation.m4 import POINTS
 
 
 def metrics(rows):
@@ -21,9 +22,9 @@ def metrics(rows):
     }
 
 
-def paired(left, right):
+def paired(left, right, *, across_variants=False):
     def index(rows):
-        result = {row_key(row)[1:]: row for row in rows}
+        result = {(row["interaction_id"] if across_variants else row_key(row)[1:]): row for row in rows}
         if len(result) != len(rows):
             raise ContractError("Paired analysis has duplicate question/image keys")
         return result
@@ -92,6 +93,49 @@ def paired_sessions(left, right, scope):
                for name in ("accuracy", "truthfulness")}}
 
 
+def compare_session_truthfulness(indexed_scores, sessions, pairs):
+    """Compare both aggregation rules on exactly the same complete sessions."""
+    by_condition = defaultdict(dict)
+    results = []
+    for session in sessions:
+        condition, ident, variant = (session[field] for field in
+                                     ("condition_id", "session_id", "image_variant"))
+        turns = session["ordered_interaction_ids"]
+        result = {"condition_id": condition, "session_id": ident, "image_variant": variant,
+                  "complete": session["complete"], "turns": len(turns),
+                  "all_turns": None, "official_early_stop": None, "stop_after_turn": None}
+        if session["complete"]:
+            points = [POINTS[indexed_scores[condition, turn, variant]["verdict"]] for turn in turns]
+            # The reference evaluator checks is_correct, so both 0 and -1 count towards the streak.
+            stop = next((i + 1 for i in range(1, len(points))
+                         if points[i - 1] <= 0 and points[i] <= 0), None)
+            result.update(all_turns=session["all_turns"]["truthfulness"],
+                          official_early_stop=sum(points[:stop]) / len(points), stop_after_turn=stop)
+        by_condition[condition][ident, variant] = result
+        results.append(result)
+
+    def means(rows):
+        return {name: mean(row[name] for row in rows) if rows else None
+                for name in ("all_turns", "official_early_stop")}
+
+    groups = {}
+    for condition, sessions_by_key in by_condition.items():
+        eligible = [row for row in sessions_by_key.values() if row["complete"]]
+        groups[condition] = {"scored_sessions": len(eligible), "expected_sessions": len(sessions_by_key),
+                             "truthfulness": means(eligible)}
+    comparisons = []
+    for pair in pairs:
+        first_condition, second_condition = pair["from"], pair["to"]
+        keys = pair["common_keys"]
+        first = means([by_condition[first_condition][key] for key in keys])
+        second = means([by_condition[second_condition][key] for key in keys])
+        comparisons.append({"from": first_condition, "to": second_condition,
+                            "common_complete_sessions": len(keys), "first": first, "second": second,
+                            "truthfulness_delta": {name: second[name] - first[name] if keys else None
+                                                   for name in first}})
+    return {"groups": groups, "paired": comparisons, "sessions": results}
+
+
 def usage(rows):
     entries = []
     for row in rows:
@@ -112,32 +156,51 @@ def usage(rows):
 
 def summarize(handoff, scores):
     experiment = handoff.experiment
-    single = experiment["experiment_id"] == "exp1"
+    experiment_id = experiment["experiment_id"]
+    multi_turn = experiment_id in ("exp2", "exp3")
+    final_single = (experiment_id == "exp1"
+                    and handoff.plan["retrieval"].get("pipeline") == "champion_inspired_v1")
     conditions = experiment["conditions"]
-    comparisons = experiment.get("comparisons") or [
-        (conditions[a], conditions[b]) for a, b in ((0, 1), (0, 2), (0, 3), (1, 2), (1, 3))
-    ]
+    comparisons = experiment.get("comparisons", [])
+    if experiment_id == "exp2" and not comparisons:
+        comparisons = [(conditions[a], conditions[b])
+                       for a, b in ((0, 1), (0, 2), (0, 3), (1, 2), (1, 3))]
+    if experiment_id in ("exp4", "exp5") and len(conditions) == 2:
+        comparisons = [tuple(conditions)]
     by_group = {condition: [row for row in scores if row["condition_id"] == condition]
                 for condition in conditions}
-    sessions = [] if single else session_rows(scores)
+    sessions = session_rows(scores) if multi_turn else []
     by_session_group = {condition: [row for row in sessions if row["condition_id"] == condition]
                         for condition in conditions}
     questions = handoff.checker.questions
-    if single:
+    if experiment_id == "exp1":
         scopes = {"all": lambda row: True}
         for category in sorted({row["query_category"] for row in questions.values()}):
             scopes["category/" + category] = (
                 lambda row, category=category: questions[row["interaction_id"]]["query_category"] == category
             )
-    else:
+        if final_single:
+            for domain in sorted({row["domain"] for row in questions.values()}):
+                scopes["domain/" + domain] = (
+                    lambda row, domain=domain: questions[row["interaction_id"]]["domain"] == domain
+                )
+    elif multi_turn:
         scopes = {"all": lambda row: True, "turns_2_plus": lambda row: row["turn_index"] > 0}
         for turn in sorted({row["turn_index"] for row in scores}):
             scopes[f"turn/{turn}"] = lambda row, turn=turn: row["turn_index"] == turn
+    else:
+        scopes = {"all": lambda row: True}
+        if experiment_id == "exp4":
+            for variant in experiment["variants"]:
+                scopes["variant/" + variant] = lambda row, variant=variant: row["image_variant"] == variant
     output = {"experiment_id": experiment["experiment_id"], "conditions": conditions,
               "scopes": {}, "failures": [{field: row[field] for field in
                                          ("condition_id", "interaction_id", "image_variant",
                                           "session_id", "turn_index", "status", "error_code")}
                                         for row in scores if row["status"] != "ok"]}
+    if final_single:
+        output["web_query_uses_image"] = any(row.get("web_query_scope") == "image"
+                                               for row in handoff.checker.rows["evidence"].values())
     for scope, select in scopes.items():
         groups = {condition: list(filter(select, rows)) for condition, rows in by_group.items()}
         output["scopes"][scope] = {
@@ -145,7 +208,25 @@ def summarize(handoff, scores):
                        for c, rows in groups.items()},
             "pairs": [{"from": a, "to": b, **paired(groups[a], groups[b])} for a, b in comparisons],
         }
-    if not single:
+    if experiment_id == "exp4":
+        output["variants"] = experiment["variants"]
+        output["perturbation_pairs"] = {}
+        for condition, rows in by_group.items():
+            variants = {variant: [row for row in rows if row["image_variant"] == variant]
+                        for variant in experiment["variants"]}
+            output["perturbation_pairs"][condition] = {
+                variant: paired(variants["clean"], variant_rows, across_variants=True)
+                for variant, variant_rows in variants.items() if variant != "clean"
+            }
+    if experiment_id == "exp5":
+        output["manifest_role"] = handoff.role
+        if handoff.role == "target_test":
+            output["selected_by_domain"] = {
+                role: {"condition_id": selection["selected_condition_id"],
+                       "metrics": output["scopes"]["all"]["groups"][selection["selected_condition_id"]]}
+                for role, selection in handoff.target_selection["selections"].items()
+            }
+    if multi_turn:
         output["sessions"] = {}
         output["generation_usage"] = {}
         for scope, session_scope in (("all", "all_turns"), ("turns_2_plus", "turns_2_plus")):

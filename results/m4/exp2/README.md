@@ -1,5 +1,7 @@
 # 实验2 上下文策略 结果
 
+[新版检索评分和新旧对照](exp2-final-rag-v1/E_evaluation/README.md)
+
 正式评分已完成。[实验结果与案例](exp2-k1-v1/E_evaluation/README.md)包含 RQ2 的质量、会话和用量对比。配置和分工见[实验入口](../../../experiments/m4/exp2/README.md)。
 
 每次完整实验使用独立 `<run_id>/` 子目录。目录中的运行编号与文件内记录保持可追溯；C/D/E 各阶段实际运行编号仍分别记录。D 的请求和预测必须使用同一个生成运行编号。

@@ -11,11 +11,14 @@ from src.contracts.m4 import (
     load_json, query_sha256, read_jsonl, row_key,
 )
 from src.evaluation.score import cache_key, deterministic, messages, truncate
+from src.experiments.m4 import validate_target_evidence, validate_target_selection
 
 
 COMMON = ("schema_version", "condition_id", "interaction_id", "image_variant",
           "manifest_sha256", "session_id", "turn_index", "split")
 POINTS = {"CORRECT": 1, "WRONG": -1, "MISSING": 0}
+SCORING_EXPERIMENTS = ("exp1", "exp2", "exp3", "exp4", "exp5")
+DOMAIN_ROLES = ("source_dev", "target_dev", "target_test")
 
 
 def relative(path: Path, root: Path) -> str:
@@ -31,7 +34,8 @@ def stage_paths(run_dir):
 
 
 class Handoff:
-    def __init__(self, experiment, run_dir, snapshot_path, data_root, source_run_dir=None):
+    def __init__(self, experiment, run_dir, snapshot_path, data_root, source_run_dir=None, *,
+                 target_selection=None, evidence_path=None):
         snapshot = load_json(snapshot_path)
         self.plan, conditions = snapshot["plan"], snapshot["conditions"]
         if (find_secret_keys(snapshot) or snapshot.get("record_type") != "generation_snapshot"
@@ -42,11 +46,20 @@ class Handoff:
             raise ContractError("Generation snapshot does not bind this experiment")
         self.experiment = next(entry for entry in self.plan["experiments"]
                                if entry["experiment_id"] == experiment)
-        role, = self.experiment["manifest_roles"]
+        roles = self.experiment["manifest_roles"]
+        role = snapshot.get("generation_manifest_role") or (roles[0] if len(roles) == 1 else None)
+        if role not in roles:
+            raise ContractError("Generation snapshot must identify this run's manifest role")
+        self.role = role
         data = data_root / role
         self.paths = {**stage_paths(run_dir), "snapshot": snapshot_path,
                       "manifest": data / "manifest.json", "questions": data / "questions.jsonl",
                       "answers": data / "answers.jsonl"}
+        self.target_selection = None
+        if role == "target_test":
+            self._bind_test_selection(snapshot, target_selection, evidence_path, data_root)
+        elif target_selection is not None or evidence_path is not None:
+            raise ContractError("Selected evidence and development choices are only used for target_test")
         self.hashes = {name: file_sha256(path) for name, path in self.paths.items()}
         if (snapshot["manifests"][role]["file_sha256"] != self.hashes["manifest"]
                 or any(snapshot["generation_inputs"][name] != self.hashes[name]
@@ -67,8 +80,11 @@ class Handoff:
             raise ContractError("M4 formal scoring requires the official manifest")
         for kind in ("evidence", "requests", "predictions"):
             checker.rows[kind] = checker.read_stage(kind)
-            if kind != "evidence" and {row["run_id"] for row in checker.rows[kind].values()} != {run_dir.name}:
-                raise ContractError(f"{kind} run ID differs from the run directory")
+        run_ids = {row["run_id"] for kind in ("requests", "predictions")
+                   for row in checker.rows[kind].values()}
+        if len(run_ids) != 1 or (experiment != "exp5" and run_ids != {run_dir.name}):
+            raise ContractError("Requests and predictions must bind the same generation run")
+        self.generation_run_id, = run_ids
         self.new_predictions = dict(checker.rows["predictions"])
         self.reuse = {}
         self.summaries = {}
@@ -83,6 +99,28 @@ class Handoff:
         checker.check_requests_predictions()
         checker.check_reuse()
         self.answers = {row["interaction_id"]: row["answer"] for row in read_jsonl(self.paths["answers"])}
+
+    def _bind_test_selection(self, snapshot, selection_path, selected_evidence, data_root):
+        if selection_path is None:
+            raise ContractError("Target test requires the frozen development choices")
+        if snapshot.get("target_selection_sha256") != file_sha256(selection_path):
+            raise ContractError("Target selection handoff does not match the frozen snapshot")
+        full_evidence = self.paths["evidence"]
+        allowed = self.experiment["conditions"]
+        dev_manifests = {role: data_root / role / "manifest.json" for role in ("source_dev", "target_dev")}
+        selection = validate_target_selection(selection_path, snapshot, allowed,
+                                              manifest_paths=dev_manifests)
+        target = selection["target_test"]
+        if snapshot.get("target_selected_conditions", target["selected_conditions"]) != target["selected_conditions"]:
+            raise ContractError("Frozen target test conditions differ from the development choices")
+        if snapshot.get("target_full_evidence_sha256") != target["evidence_sha256"]:
+            raise ContractError("Target test snapshot does not bind the precomputed evidence")
+        selected_evidence = selected_evidence or full_evidence
+        validate_target_evidence(full_evidence, selected_evidence, target)
+        self.experiment = {**self.experiment, "conditions": [name for name in allowed
+                                                           if name in target["selected_conditions"]]}
+        self.paths.update(target_selection=selection_path, full_evidence=full_evidence, evidence=selected_evidence)
+        self.target_selection = selection
 
     def _read_summaries(self, path):
         self.paths["summaries"] = path
@@ -193,7 +231,7 @@ class Handoff:
         return prepared, pending
 
 
-def score_row(prediction, prepared, config_hash, run_id, result):
+def score_row(prediction, prepared, config_hash, run_id, result, *, domain=None):
     text, verdict, method, key = prepared
     row = {field: prediction[field] for field in COMMON}
     error = prediction.get("error_code")
@@ -209,7 +247,20 @@ def score_row(prediction, prepared, config_hash, run_id, result):
                request_sha256=prediction["request_sha256"], evaluation_config_sha256=config_hash,
                agent_response_scored=text, scoring_method=method, judge_key=key,
                judge_reason=(result or {}).get("content") if verdict and key else None)
+    if domain is not None:
+        row["domain"] = domain
     return row
+
+
+def score_domain(handoff, prediction):
+    if handoff.role in DOMAIN_ROLES:
+        return handoff.checker.samples[prediction["interaction_id"]]["domain"]
+    return None
+
+
+def check_target_method(handoff, config_hash):
+    if handoff.target_selection and handoff.target_selection["evaluation_config_sha256"] != config_hash:
+        raise ContractError("Target test must use the development scoring method")
 
 
 def verify_scores(handoff, scores, prepared, config_hash, run_id, judge):
@@ -218,6 +269,8 @@ def verify_scores(handoff, scores, prepared, config_hash, run_id, judge):
     for key, row in scores.items():
         item = prepared[key]
         result = judge.cached(item[3]) if item[3] else None
-        expected = score_row(handoff.checker.rows["predictions"][key], item, config_hash, run_id, result)
+        prediction = handoff.checker.rows["predictions"][key]
+        expected = score_row(prediction, item, config_hash, run_id, result,
+                             domain=score_domain(handoff, prediction))
         if row != expected:
             raise ContractError("Saved score differs from the original prediction, rules or judge audit")
