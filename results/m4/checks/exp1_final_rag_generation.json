@@ -1,0 +1,61 @@
+{
+  "schema_version": "m4.v1",
+  "checked_at_utc": "2026-12-02T07:12:32.264167+00:00",
+  "valid": true,
+  "formal_ready": false,
+  "structural_handoff_complete": false,
+  "errors": [],
+  "warnings": [
+    {
+      "code": "partial",
+      "detail": "Only supplied stages checked; remaining stages await handoff."
+    }
+  ],
+  "missing_stages": [
+    "answers (A/E only)",
+    "scores"
+  ],
+  "counts": {
+    "data": {
+      "questions": 100,
+      "sessions": 100,
+      "expected_condition_rows": 300
+    },
+    "evidence": {
+      "rows": 300,
+      "statuses": {
+        "ok": 300
+      }
+    },
+    "requests": {
+      "rows": 300,
+      "statuses": {
+        "ok": 300
+      }
+    },
+    "predictions": {
+      "rows": 300,
+      "statuses": {
+        "ok": 300
+      }
+    }
+  },
+  "input_files_sha256": {
+    "data\\processed\\m4\\single_eval\\manifest.json": "f2d11f1862f898489c18faf62ef1a98dd7622a8271779aad4e0776fa154c5397",
+    "experiments\\m4\\conditions.json": "ebd1bdaddf81fecedba4630c928b8c56cf95a77bff5febdaff2e4de0b7bde2fb",
+    "results\\m4\\exp1\\exp1-final-rag-v1\\C_retrieval\\plan_final.json": "952d0dd54130bb2eee7c8528e3c49a6ef308fc5cc98a6b789b9ec26575120db7",
+    "data\\processed\\m4\\single_eval\\questions.jsonl": "b2b5ce299f227c8002dcc3bae401fe1f579f8737b97e6e01c220493147596c28",
+    "results\\m4\\exp1\\exp1-final-rag-v1\\C_retrieval\\evidence.jsonl": "2afc4235cf929eea56768f6f484479ca9ab5ccbeba715e4975adf546f36d05a9",
+    "results\\m4\\exp1\\exp1-final-rag-v1\\D_generation\\requests.jsonl": "8b5fa174012139d44523e76574d6863fff5bce93040f4fdcd233e372edf0bfad",
+    "results\\m4\\exp1\\exp1-final-rag-v1\\D_generation\\predictions.jsonl": "2aef48236ce96786bd26a1690377de86205e374e5392075cadcf4d0bc382da70"
+  },
+  "unverified_checks": [
+    "Dataset/index/provider provenance and real API transmission require source records.",
+    "Image hashes check bytes; full image decoding remains B/C/D's responsibility.",
+    "Summary semantic fidelity, judge correctness and tokenizer truncation require D/E checks.",
+    "Formal configuration freeze and development-only parameter choice need the freeze record.",
+    "History/summary prompt templates and actual provider transmission need D's adapter audit.",
+    "Adaptive quality values must be traced back to B's measured images; this checker verifies declared values and quotas."
+  ],
+  "technical_failures": 0
+}
