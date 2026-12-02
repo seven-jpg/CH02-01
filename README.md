@@ -1,10 +1,19 @@
 # CH02-01：Meta CRAG-MM 多模态 RAG 课程项目
 
-2026-11-30 已增加组长负责的新阶段离线工具，包括六项实验配置、`m4.v1` 接口、四种历史策略和产物验收。使用方法及真实输入待交项见 [组长代码交付](docs/M4_execution/06_组长代码交付与运行.md)。新代码与下面的中期代码分开使用；实际新阶段实验尚待 B/C/D/E 交付和运行。
-
-[实验1–6目录](experiments/m4/README.md)按实验列出条件、输入和交付位置，配置入口放在 `experiments/m4/exp1` 至 `exp6`，结果分别交到 `results/m4/exp1` 至 `exp6`。目录说明用于后续协作，正式结果以各组实际运行和验收为准。
-
 本项目以 KDD Cup 2025 Meta CRAG-MM 的公开数据、检索工具和评价代码为实验平台。当前目标是完成课程 M2 数据分析和 M3 纯文本单轮 RAG 基线，M4 再研究多模态、多轮上下文和图像扰动。
+
+## M4 检索对照
+
+运行检索时，根据实验条件选择一个入口。两个入口都支持 `--help` 和 `--dry-run`，正式运行时用不同的 `--output-dir` 保存证据。
+
+| 版本 | 检索入口 | 用途 |
+| --- | --- | --- |
+| 原版基线 | `python scripts/retrieve_m4.py` | 按原配置用原题检索 Web，沿用各实验原有的图像检索和证据融合条件。 |
+| 最终检索版 | `python scripts/retrieve_final.py` | 使用多查询、候选去重和本地 BGE 重排。按实验条件选择是否让图像实体参与 Web 查询。 |
+
+实验 1–5 的两套证据都放在各自的 [实验结果目录](results/m4) 中。新版运行目录带 `final-rag-v1`，其中 `C_retrieval/evidence.jsonl` 是逐题证据，`A_acceptance/evidence.json` 是验收记录。实验条件、参数和可复制命令见 [实验 1–6 目录](experiments/m4/README.md)、[原版代码交付](docs/M4_execution/06_组长代码交付与运行.md) 和 [最终版检索与实验交接](docs/M4_execution/07_最终版检索与实验交接.md)。
+
+## M2 和 M3 记录
 
 截至2026-10-11，B 已提交 M2 EDA、固定 manifest 和 smoke20/dev50/eval200 数据；C/D/E 已完成 smoke/dev 的检索、生成和评分，共240条预测完成评价。A 已独立复算同一 dev50 的 k=1/3/5 比较并严格验收，固定 `top_k=1`；组长电脑已完成选定配置的 smoke20 和 eval200 检索，220条全部成功。D/E 下一步完成 eval200 的 B0/B1 生成、评分，A 合并中期报告。
 
