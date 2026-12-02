@@ -1,0 +1,54 @@
+{
+  "candidate_rows": 300,
+  "conditions": [
+    "vision_fusion_none",
+    "vision_adaptive_none"
+  ],
+  "evidence_rows": 600,
+  "failed_web_queries": 0,
+  "final_retrieval": {
+    "ground_web_with_image": true,
+    "max_queries": 4,
+    "reranker": {
+      "config.json": "289adf7ada1eb6b4afa7589a48a032d45a076cf2e46dcdb3b4cabc33be14f708",
+      "model.safetensors": "ced967c45fd1902eb92716c9ceeca7c95a936770ea9db611f5a841b926e33fbd",
+      "sentencepiece.bpe.model": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865",
+      "special_tokens_map.json": "d5469a60db23249c7f8945013d78df30b44b6bf686c6bb4740f4223f77b1b535",
+      "tokenizer.json": "9eb652ac4e40cc093272bbbe0f55d521cf67570060227109b5cdc20945a4489e",
+      "tokenizer_config.json": "a1d6bc8734a6f635dc158508bef000f8e2e5a759c7d92f984b2c86e5ff53425b"
+    },
+    "strategy": "champion_inspired_v1",
+    "web_evidence_limit": 3,
+    "web_hits_per_query": 6
+  },
+  "finished_at": "2026-12-02T14:16:59.509754+00:00",
+  "manifest_sha256": "79d3332b23f05c1c335f83ad27cc6df071ad69422ea302c75148374f03295fad",
+  "plan_sha256": "a99af6ba05408a6ce9c0b3017f996159d07ca6bb71a87a825614eb044326fedd",
+  "quality_sha256": "8a82c6ee75ce2ee80bb8aef36c4f073d70803a141ca0d60a443ba1951bd727b6",
+  "query_kinds": {
+    "grounded": 252,
+    "keywords": 300,
+    "original": 300
+  },
+  "questions_sha256": "1070d92bdf8cf9aedd5ecf76c60cd015619125bc6ed46978b8f0eb59a6d5f0f1",
+  "retrieval_config_sha256": "d42adcde141278f47efc972152c80937a7970475f1886f03f58e25baec1a48e2",
+  "reused_candidate_rows": 300,
+  "reused_image_rows": 0,
+  "run_id_prefix": "exp6-final-v1",
+  "schema_version": "m4.v1",
+  "source_candidates": "results\\m4\\exp4\\exp4-final-rag-v1\\C_retrieval\\candidates.jsonl",
+  "source_candidates_sha256": "b172de549c611ae6dde0acaceb307d8f9202786717186e1636fe9fe7b47368d9",
+  "status_counts": {
+    "ok": 600
+  },
+  "technical_failures": 0,
+  "unique_web_searches": 0,
+  "variants": [
+    "clean",
+    "blur",
+    "blur_strong",
+    "low_light",
+    "low_light_strong",
+    "occlusion"
+  ]
+}
