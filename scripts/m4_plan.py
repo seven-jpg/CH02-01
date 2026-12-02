@@ -34,6 +34,7 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--scores", type=Path)
     result.add_argument("--questions", type=Path)
     result.add_argument("--evidence", type=Path)
+    result.add_argument("--role", help="Manifest role for the questions and evidence in a generation snapshot")
     result.add_argument("--turns", type=int, help="Actual total turns in selected complete multi-turn sessions")
     result.add_argument("--output", type=Path, help="Write a new JSON file; never overwrite existing output")
     return result
@@ -102,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
                     raise ContractError("snapshot-generation requires --questions and --evidence")
                 generation_inputs = {"questions": args.questions, "evidence": args.evidence}
             result = snapshot(args.plan, args.conditions, manifests, args.experiment,
-                              generation_inputs=generation_inputs)
+                              generation_inputs=generation_inputs, generation_role=args.role)
         output = json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
         if args.output:
             args.output.parent.mkdir(parents=True, exist_ok=True)

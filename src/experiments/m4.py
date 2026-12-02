@@ -26,6 +26,7 @@ EXPECTED = {
     "vision_adaptive_none": (True, "fusion_adaptive", "none"),
 }
 VARIANTS = list(IMAGE_VARIANTS)
+GENERATION_SNAPSHOT_EXPERIMENTS = {"exp1", "exp2", "exp3", "exp4", "exp5"}
 # source_dev/target_dev/quality_dev are manifest roles, not split values.
 DEV_SPLITS = {"dev"}
 
@@ -213,20 +214,24 @@ def select_dev_condition(rows: list[dict], *, expected_ids: list[str]) -> dict:
 
 
 def snapshot(plan_path: Path, conditions_path: Path, manifests: dict[str, Path], experiments: list[str],
-             *, generation_inputs: dict[str, Path] | None = None) -> dict:
+             *, generation_inputs: dict[str, Path] | None = None, generation_role: str | None = None) -> dict:
     plan, conditions = load_json(plan_path), load_json(conditions_path)
     report = plan_report(plan, conditions, experiments)
     pending = report["pending_settings"]
+    required_roles = report["required_manifest_roles"]
     if generation_inputs is not None:
-        _require(len(experiments) == 1 and experiments[0] in {"exp1", "exp2", "exp3"}
+        _require(len(experiments) == 1 and experiments[0] in GENERATION_SNAPSHOT_EXPERIMENTS
                  and set(generation_inputs) == {"questions", "evidence"},
-                 "A generation snapshot requires one of exp1, exp2 or exp3, questions and evidence")
+                 "A generation snapshot requires one experiment from exp1 through exp5, questions and evidence")
+        if generation_role is None and len(required_roles) == 1:
+            generation_role = required_roles[0]
+        _require(generation_role in required_roles, "Specify which experiment manifest role the generation inputs belong to")
         pending = [item for item in pending if not item["field"].startswith("evaluation.")]
         if experiments == ["exp3"]:
             # Only the new text condition runs here; history outputs come from exp2.
             pending = [item for item in pending if not item["field"].startswith("history.")]
     _require(not pending, "Settings are pending; run check and obtain the listed team inputs first")
-    _require(set(manifests) == set(report["required_manifest_roles"]), "Bind exactly the selected experiments' required manifest roles")
+    _require(set(manifests) == set(required_roles), "Bind exactly the selected experiments' required manifest roles")
     bound = {}
     groups: dict[tuple[str, str], set[str]] = {}
     for role, path in manifests.items():
@@ -266,5 +271,6 @@ def snapshot(plan_path: Path, conditions_path: Path, manifests: dict[str, Path],
     if generation_inputs is not None:
         result.update(record_type="generation_snapshot", configuration_frozen=False,
                       generation_frozen=True, scope="Binds generation settings, conditions and data. Evaluation remains separate.",
+                      generation_manifest_role=generation_role,
                       generation_inputs={name: file_sha256(path) for name, path in generation_inputs.items()})
     return result

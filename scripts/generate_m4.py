@@ -25,6 +25,7 @@ from src.contracts.m4 import (
     load_json, object_sha256, parse_json, read_jsonl, render_user_prompt,
     request_sha256, row_key, safe_image_path,
 )
+from src.experiments.m4 import GENERATION_SNAPSHOT_EXPERIMENTS
 from src.history.m4 import (
     HistoryError, accept_summary, build_history, check_context_budget,
     prepare_summary_request,
@@ -425,10 +426,16 @@ def batch(args):
     plan = snapshot["plan"]
     conditions = snapshot["conditions"]
     manifest_hash = file_sha256(args.manifest)
+    manifests = snapshot["manifests"]
+    # Older generation snapshots implicitly bound their only manifest role.
+    generation_role = snapshot.get("generation_manifest_role")
+    if generation_role is None and len(manifests) == 1:
+        generation_role = next(iter(manifests))
     generation_frozen = (snapshot.get("record_type") == "generation_snapshot"
                          and snapshot.get("generation_frozen") is True
-                         and args.experiment in {"exp1", "exp2", "exp3"}
+                         and args.experiment in GENERATION_SNAPSHOT_EXPERIMENTS
                          and snapshot.get("selected_experiments") == [args.experiment]
+                         and generation_role == args.role
                          and snapshot.get("generation_inputs") == {
                              "questions": file_sha256(args.questions), "evidence": file_sha256(args.evidence),
                          })
@@ -437,7 +444,7 @@ def batch(args):
     if (not (fully_frozen or generation_frozen)
             or snapshot.get("plan_sha256") != config_sha256(plan)
             or snapshot.get("conditions_sha256") != config_sha256(conditions)
-            or snapshot["manifests"].get(args.role, {}).get("file_sha256") != manifest_hash):
+            or manifests.get(args.role, {}).get("file_sha256") != manifest_hash):
         raise ContractError("Snapshot does not bind this plan, condition table and manifest")
     experiments = [exp for exp in plan["experiments"]
                    if exp["experiment_id"] == args.experiment and args.role in exp["manifest_roles"]]
