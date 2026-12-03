@@ -197,6 +197,10 @@ def allocation_for_mode(
 ) -> Allocation:
     if mode == "web":
         allocation = allocation_from_plan(plan, "web_only_allocation")
+    elif mode == "image":
+        allocation = allocation_from_plan(plan, "image_only_allocation")
+        if allocation.web != 0:
+            raise FusionError("Image-only evidence requires a zero Web budget")
     elif mode == "fusion_fixed":
         allocation = allocation_from_plan(plan, "fixed_allocation")
     elif mode == "fusion_adaptive":

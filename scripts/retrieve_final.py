@@ -8,6 +8,7 @@ from contextlib import ExitStack
 import json
 import math
 from pathlib import Path
+import sqlite3
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,6 +16,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts import retrieve_m4 as m4
+from src.retrieval.checkpoint import open_checkpoint, read_candidates, save_candidate
 from src.retrieval.final_retrieval import plan_queries, rank_web_candidates
 from src.retrieval.local_reranker import LocalReranker
 
@@ -49,6 +51,7 @@ def parser() -> argparse.ArgumentParser:
     cache = cli.add_mutually_exclusive_group()
     cache.add_argument("--image-candidates", type=Path, help="Reuse only Image-KG hits from the same manifest")
     cache.add_argument("--candidate-cache", type=Path, help="Reuse full candidates from the same final profile")
+    cli.add_argument("--checkpoint", type=Path, help="Resume a local run from its SQLite question checkpoint")
     cli.add_argument("--dry-run", action="store_true")
     return cli
 
@@ -71,6 +74,11 @@ def model_files(path: Path | None) -> dict[str, str] | None:
 
 
 def run(args: argparse.Namespace) -> int:
+    with ExitStack() as checkpoint_cleanup:
+        return retrieve(args, checkpoint_cleanup)
+
+
+def retrieve(args: argparse.Namespace, checkpoint_cleanup: ExitStack) -> int:
     plan = m4.load_plan(args.plan)
     args.conditions_doc, conditions = m4.load_condition_config(args.conditions)
     m4.validate_plan(plan, args.conditions_doc)
@@ -79,9 +87,12 @@ def run(args: argparse.Namespace) -> int:
     condition_ids, _, variants, expected = m4.resolve_selection(args, manifest, samples, conditions)
     candidate_keys = list(dict.fromkeys((ident, variant) for _, ident, variant in expected))
     selected_conditions = [conditions[condition] for condition in condition_ids]
-    use_fusion = any(condition["evidence_mode"] != "web" for condition in selected_conditions)
+    needs_web = any(condition["evidence_mode"] != "image" for condition in selected_conditions)
     use_adaptive = any(condition["evidence_mode"] == "fusion_adaptive" for condition in selected_conditions)
-    needs_image_search = args.ground_web_with_image or use_fusion
+    ground_web_with_image = needs_web and args.ground_web_with_image
+    needs_image_search = ground_web_with_image or any(
+        condition["evidence_mode"] != "web" for condition in selected_conditions
+    )
     needs_image_file = needs_image_search or any(condition["uses_image"] for condition in selected_conditions)
 
     quality = None
@@ -93,15 +104,20 @@ def run(args: argparse.Namespace) -> int:
         quality, quality_sha = m4.load_quality(args.quality, manifest_sha, samples)
 
     base_config, _ = m4.load_retrieval_config(args.config)
-    web_settings = {**base_config["web"], "top_k": PROFILE["web_hits_per_query"]}
-    web_config = m4.RetrievalConfig.from_dict(web_settings)
+    web_settings = None
+    web_config = None
+    if needs_web:
+        web_settings = {**base_config["web"], "top_k": PROFILE["web_hits_per_query"]}
+        web_config = m4.RetrievalConfig.from_dict(web_settings)
     image_config = m4.image_config(base_config, plan)
-    final_profile = {**PROFILE, "ground_web_with_image": args.ground_web_with_image,
-                     "reranker": model_files(args.reranker_model)}
+    final_profile = {**PROFILE, "ground_web_with_image": ground_web_with_image,
+                     "reranker": model_files(args.reranker_model) if needs_web else None}
+    if not needs_web:
+        final_profile.update(max_queries=0, web_hits_per_query=0, web_evidence_limit=0)
     config = {**base_config, "web": web_settings, "final_retrieval": final_profile}
     config_sha = m4.config_sha256(config)
     plan["retrieval"].update(
-        web_top_k=PROFILE["web_evidence_limit"],
+        web_top_k=final_profile["web_evidence_limit"],
         pipeline=PROFILE["strategy"],
     )
     questions_sha = m4.file_sha256(args.questions)
@@ -134,7 +150,9 @@ def run(args: argparse.Namespace) -> int:
                 key: row for key, row in source_rows.items()
                 if row.get("retrieval_config_sha256") == config_sha
                 and isinstance(row.get("search_queries"), list)
-                and m4.candidate_usable(row, need_image_query=needs_image_search)
+                and m4.candidate_usable(
+                    row, need_web_query=needs_web, need_image_query=needs_image_search,
+                )
             }
         else:
             if source_snapshot.get("config", {}).get("image") != config["image"]:
@@ -144,12 +162,29 @@ def run(args: argparse.Namespace) -> int:
                 if row.get("image_file_status") == "ok" and row["image"]["status"] in ("ok", "empty")
             }
 
+    checkpoint = None
+    checkpoint_count = 0
+    if args.checkpoint:
+        signature = m4.config_sha256({
+            **summary, "candidate_keys": candidate_keys, "plan": plan, "quality_sha256": quality_sha,
+            "conditions_sha256": m4.file_sha256(args.conditions), "source_candidates_sha256": source_sha,
+            "paths": [str(path.resolve()) if path else None for path in
+                      (args.image_root, args.web_index_path, args.image_index_path, args.clip_path)],
+        })
+        checkpoint = checkpoint_cleanup.enter_context(open_checkpoint(args.checkpoint, signature))
+        resumed_rows = read_candidates(checkpoint)
+        cached_candidates.update(resumed_rows)
+        checkpoint_count = len(resumed_rows)
+        for row in resumed_rows.values():
+            if row["image"]["status"] in ("ok", "empty"):
+                cached_images[row["image_sha256"]] = row["image"]
+
     missing = [key for key in candidate_keys if key not in cached_candidates]
     live_images = needs_image_search and any(
         samples[ident]["images"][variant]["image_sha256"] not in cached_images
         for ident, variant in missing
     )
-    if missing and (not args.web_index_path or not args.web_index_path.is_dir()):
+    if needs_web and missing and (not args.web_index_path or not args.web_index_path.is_dir()):
         raise m4.StructuralError("需要有效的 --web-index-path")
     if live_images and any(path is None or not path.is_dir() for path in (args.image_index_path, args.clip_path)):
         raise m4.StructuralError("图像候选覆盖不足，需要 --image-index-path 和 --clip-path")
@@ -163,7 +198,7 @@ def run(args: argparse.Namespace) -> int:
         web_retriever = None
         image_retriever = None
         rerank = None
-        if missing:
+        if needs_web and missing:
             web_retriever = m4.WebTextRetriever(web_config, args.web_index_path, device=args.device)
             cleanup.callback(web_retriever.close)
             web_retriever.load()
@@ -208,24 +243,28 @@ def run(args: argparse.Namespace) -> int:
                         image_state = m4.query_image(image_retriever, image_path)
                         image_cache[image_sha] = image_state
 
-            query_plans = plan_queries(
-                question["query"],
-                image_state["docs"] if args.ground_web_with_image else [],
-                [], max_queries=PROFILE["max_queries"],
-            )
+            query_plans = []
             web_states = []
-            for query_plan in query_plans:
-                search_text = query_plan["text"]
-                if search_text not in web_cache:
-                    web_cache[search_text] = m4.query_web(web_retriever, search_text)
-                web_states.append(web_cache[search_text])
-            docs, ranking = rank_web_candidates(
-                query_plans, [state["docs"] for state in web_states],
-                limit=PROFILE["web_evidence_limit"], rerank=rerank,
-            )
-            failed = sum(state["status"] == "error" for state in web_states)
-            web_status = "ok" if docs else ("error" if failed else "empty")
-            web_state = m4._state(web_status, docs, error_code="web_retrieval_error" if failed else None)
+            ranking = []
+            web_state = m4._state("not_requested", [])
+            if needs_web:
+                query_plans = plan_queries(
+                    question["query"],
+                    image_state["docs"] if ground_web_with_image else [],
+                    [], max_queries=PROFILE["max_queries"],
+                )
+                for query_plan in query_plans:
+                    search_text = query_plan["text"]
+                    if search_text not in web_cache:
+                        web_cache[search_text] = m4.query_web(web_retriever, search_text)
+                    web_states.append(web_cache[search_text])
+                docs, ranking = rank_web_candidates(
+                    query_plans, [state["docs"] for state in web_states],
+                    limit=PROFILE["web_evidence_limit"], rerank=rerank,
+                )
+                failed = sum(state["status"] == "error" for state in web_states)
+                web_status = "ok" if docs else ("error" if failed else "empty")
+                web_state = m4._state(web_status, docs, error_code="web_retrieval_error" if failed else None)
             row = m4.build_candidate_row(
                 sample=sample, question=question, variant=variant, manifest_sha=manifest_sha,
                 web_state=web_state, image_state=image_state, image_file_status=image_status,
@@ -240,8 +279,16 @@ def run(args: argparse.Namespace) -> int:
                 web_ranking=ranking,
             )
             rows[key] = row
-            print(f"[{number}/{len(candidate_keys)}] {ident[:8]} {variant} web={web_status} ({len(docs)})",
-                  flush=True)
+            if checkpoint is not None and failed_query_count(row) == 0 and m4.candidate_usable(
+                row, need_web_query=needs_web, need_image_query=needs_image_search,
+            ):
+                save_candidate(checkpoint, key, row)
+            print(
+                f"[{number}/{len(candidate_keys)}] {ident[:8]} {variant} "
+                f"web={web_state['status']} ({len(web_state['docs'])}) "
+                f"image={image_state['status']} ({len(image_state['docs'])})",
+                flush=True,
+            )
 
     prefix = args.run_id_prefix or f"{args.manifest.parent.name}-final-v1"
     output = args.output_dir
@@ -252,15 +299,19 @@ def run(args: argparse.Namespace) -> int:
     evidence_rows = []
     for condition_id, ident, variant in expected:
         candidate = rows[(ident, variant)]
+        condition = conditions[condition_id]
         evidence = m4.build_evidence_row(
             key=(condition_id, ident, variant), sample=samples[ident], question=questions[ident],
-            condition=conditions[condition_id], candidate=candidate, run_id=f"{prefix}-{condition_id}",
+            condition=condition, candidate=candidate, run_id=f"{prefix}-{condition_id}",
             manifest_sha=manifest_sha, plan_sha=plan_sha, retrieval_config_sha=config_sha,
             plan=plan, quality=quality,
         )
-        evidence["search_queries"] = candidate["search_queries"]
-        evidence["web_query_scope"] = "image" if args.ground_web_with_image else "text"
-        evidence["web_query_image_sha256"] = candidate["image_sha256"] if args.ground_web_with_image else None
+        if condition["evidence_mode"] == "image":
+            evidence["search_queries"] = []
+        else:
+            evidence["search_queries"] = candidate["search_queries"]
+            evidence["web_query_scope"] = "image" if ground_web_with_image else "text"
+            evidence["web_query_image_sha256"] = candidate["image_sha256"] if ground_web_with_image else None
         evidence_rows.append(evidence)
 
     failures = [
@@ -274,9 +325,7 @@ def run(args: argparse.Namespace) -> int:
     m4.write_json_atomic(output / "retrieval_config.json", {
         **summary, "plan_sha256": plan_sha, "config": config, "quality_sha256": quality_sha,
     })
-    partial_web_failures = sum(
-        query["status"] == "error" for row in rows.values() for query in row["search_queries"]
-    )
+    partial_web_failures = sum(map(failed_query_count, rows.values()))
     technical = sum(row["status"] in ("error", "blocked") or row["degraded"] for row in evidence_rows)
     meta = {
         **summary, "run_id_prefix": prefix, "plan_sha256": plan_sha, "quality_sha256": quality_sha,
@@ -284,6 +333,7 @@ def run(args: argparse.Namespace) -> int:
         "query_kinds": dict(Counter(query["kind"] for row in rows.values() for query in row["search_queries"])),
         "unique_web_searches": len(web_cache), "reused_image_rows": image_reuse_count,
         "reused_candidate_rows": len(candidate_keys) - len(missing),
+        "resumed_checkpoint_rows": checkpoint_count,
         "source_candidates": str(source) if source else None, "source_candidates_sha256": source_sha,
         "technical_failures": technical, "failed_web_queries": partial_web_failures,
         "finished_at": m4.utc_now(),
@@ -293,10 +343,14 @@ def run(args: argparse.Namespace) -> int:
     return m4.EXIT_TECHNICAL if technical or partial_web_failures else m4.EXIT_OK
 
 
+def failed_query_count(row: dict) -> int:
+    return sum(query["status"] == "error" for query in row["search_queries"])
+
+
 def main() -> int:
     try:
         return run(parser().parse_args())
-    except (m4.StructuralError, m4.ContractError, m4.ConfigError, m4.ImageConfigError, OSError) as exc:
+    except (m4.StructuralError, m4.ContractError, m4.ConfigError, m4.ImageConfigError, OSError, sqlite3.Error) as exc:
         print(f"[input/output] {exc}", file=sys.stderr, flush=True)
         return m4.EXIT_STRUCTURAL
     except (m4.RetrievalError, m4.ImageRetrievalError, RuntimeError, ValueError) as exc:

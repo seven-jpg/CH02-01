@@ -6,6 +6,7 @@ from statistics import mean
 
 from src.contracts.m4 import ContractError, row_key
 from src.evaluation.m4 import ADAPTIVE_FUSION, FIXED_FUSION, POINTS
+from src.experiments.m4 import PUBLIC_TEST_TRACKS
 
 
 def metrics(rows):
@@ -157,7 +158,7 @@ def usage(rows):
 def summarize(handoff, scores):
     experiment = handoff.experiment
     experiment_id = experiment["experiment_id"]
-    multi_turn = experiment_id in ("exp2", "exp3")
+    multi_turn = experiment_id in ("exp2", "exp3", "public_task3")
     final_single = (experiment_id == "exp1"
                     and handoff.plan["retrieval"].get("pipeline") == "champion_inspired_v1")
     conditions = experiment["conditions"]
@@ -197,7 +198,9 @@ def summarize(handoff, scores):
               "scopes": {}, "failures": [{field: row[field] for field in
                                          ("condition_id", "interaction_id", "image_variant",
                                           "session_id", "turn_index", "status", "error_code")}
-                                        for row in scores if row["status"] != "ok"]}
+                                        for row in scores if row["status"] in ("error", "blocked")]}
+    if experiment_id in PUBLIC_TEST_TRACKS:
+        output["missing_reference_ids"] = sorted(handoff.checker.missing_references)
     if final_single:
         output["web_query_uses_image"] = any(row.get("web_query_scope") == "image"
                                                for row in handoff.checker.rows["evidence"].values())

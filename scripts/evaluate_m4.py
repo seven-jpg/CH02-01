@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Score M4 experiments 1–6 with a resumable judge ledger."""
+"""Score M4 course experiments or public test tasks with a resumable judge ledger."""
 from __future__ import annotations
 
 import argparse
@@ -24,6 +24,7 @@ from src.evaluation.m4 import (
     COMMON, FIXED_FUSION, Handoff, SCORING_EXPERIMENTS, check_target_method, relative, score_domain, score_row,
     verify_scores,
 )
+from src.experiments.m4 import PUBLIC_TEST_TRACKS
 from src.evaluation.score import Judge, load_tokenizer, local_settings, validate_config, write_new
 
 
@@ -246,6 +247,8 @@ def execute(args):
                      "cached_successes": len(inherited) + sum("verdict" in (result or {})
                                                               for result in local_results.values()),
                      "requests_started_in_ledger": judge.used}
+        if args.experiment in PUBLIC_TEST_TRACKS:
+            preflight["missing_reference_ids"] = sorted(handoff.checker.missing_references)
         print(json.dumps(preflight, ensure_ascii=False), flush=True)
         if args.preflight:
             return 0
@@ -322,12 +325,14 @@ def execute(args):
                             "responses_with_known_tokens": sum(value is not None for value in tokens),
                             "known_total_tokens": sum(value for value in tokens if value is not None)},
         }
+        if args.experiment in PUBLIC_TEST_TRACKS:
+            meta["counts"]["missing_reference_ids"] = sorted(checker.missing_references)
         # Publish the completion marker only once scores and their audit are present.
         try:
             emit(metadata_path, meta)
         except ContractError as exc:
             raise ContractError(f"Cannot verify existing evaluation.json. {RECOVERY_HINT}") from exc
-        return 2 if any(row["status"] != "ok" for row in rows.values()) else 0
+        return 2 if any(row["status"] in ("error", "blocked") for row in rows.values()) else 0
 
 
 def main():

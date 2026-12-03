@@ -1,0 +1,31 @@
+{
+  "role": "multi_eval",
+  "source_split": "public_test",
+  "source_revision": "5f87aed919b7bb35a00a518ea401e1fb70a02d20",
+  "parquet_files": [
+    {
+      "name": "public_test-00000-of-00002.parquet",
+      "sha256": "1fe5bb200176de9adf58b4e186754ae2f58520b83690a0882cc879fa682614f3",
+      "rows": 294
+    },
+    {
+      "name": "public_test-00001-of-00002.parquet",
+      "sha256": "3ab15ea3704874302d1cd394176c469657ea30f8a1b9f0e2b2b8e043402e51d7",
+      "rows": 293
+    }
+  ],
+  "source_sessions": 587,
+  "source_turns": 2894,
+  "exported_sessions": 587,
+  "embedded_sessions": 587,
+  "external_sessions": 0,
+  "exported_turns": 2894,
+  "reference_count": 2893,
+  "missing_references": 1,
+  "answers_complete": false,
+  "duplicate_interaction_ids": 0,
+  "excluded_sessions": 0,
+  "excluded_by_reason": {},
+  "excluded_turns": 0,
+  "manifest_sha256": "52c5233f2bc1e7e304630a903a3346d9971a9d7080ecdfa56dc6e5340006e01c"
+}

@@ -11,14 +11,14 @@ from src.contracts.m4 import (
     load_json, query_sha256, read_jsonl, row_key,
 )
 from src.evaluation.score import cache_key, deterministic, messages, truncate
-from src.experiments.m4 import validate_target_evidence, validate_target_selection
+from src.experiments.m4 import COURSE_EXPERIMENTS, PUBLIC_TEST_TRACKS, validate_target_evidence, validate_target_selection
 from src.retrieval.fusion import FusionError, adaptive_quality_payload
 
 
 COMMON = ("schema_version", "condition_id", "interaction_id", "image_variant",
           "manifest_sha256", "session_id", "turn_index", "split")
 POINTS = {"CORRECT": 1, "WRONG": -1, "MISSING": 0}
-SCORING_EXPERIMENTS = ("exp1", "exp2", "exp3", "exp4", "exp5", "exp6")
+SCORING_EXPERIMENTS = (*COURSE_EXPERIMENTS, *PUBLIC_TEST_TRACKS)
 DOMAIN_ROLES = ("source_dev", "target_dev", "target_test")
 FIXED_FUSION = "vision_fusion_none"
 ADAPTIVE_FUSION = "vision_adaptive_none"
@@ -76,6 +76,7 @@ class Handoff:
         ])
         args.variant = self.experiment["variants"]
         args.condition = self.experiment.get("new_conditions", self.experiment["conditions"])
+        args.allow_missing_public_references = experiment in PUBLIC_TEST_TRACKS
         if experiment == "exp6":
             quality_dev = data_root / "quality_dev/manifest.json"
             quality_dev_hash = file_sha256(quality_dev)
@@ -101,7 +102,7 @@ class Handoff:
         self.reuse = {}
         self.summaries = {}
         self.source_run_dir = source_run_dir
-        if experiment == "exp2":
+        if experiment in ("exp2", "public_task3"):
             self._read_summaries(run_dir / "D_generation/summaries.jsonl")
         elif experiment == "exp3":
             if source_run_dir is None:
@@ -270,7 +271,9 @@ class Handoff:
             text = texts.get(key)
             ident = prediction["interaction_id"]
             verdict, method, judge_key = None, "unscored", None
-            if prediction["status"] == "ok":
+            if prediction["status"] == "ok" and ident in self.checker.missing_references:
+                method = "reference_missing"
+            elif prediction["status"] == "ok":
                 query = self.checker.questions[ident]["query"]
                 truth = self.answers[ident]
                 direct = deterministic(text, truth)
@@ -290,7 +293,9 @@ def score_row(prediction, prepared, config_hash, run_id, result, *, domain=None)
     row = {field: prediction[field] for field in COMMON}
     error = prediction.get("error_code")
     status = prediction["status"]
-    if key is not None:
+    if method == "reference_missing":
+        status, error = "unscored", "reference_missing"
+    elif key is not None:
         if result and result.get("verdict"):
             verdict = result["verdict"]
         else:

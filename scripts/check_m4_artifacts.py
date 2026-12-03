@@ -34,6 +34,8 @@ def parser():
     p.add_argument("--variant", action="append", choices=IMAGE_VARIANTS, default=[])
     p.add_argument("--other-manifest", type=Path, action="append", default=[])
     p.add_argument("--plan", type=Path, help="Verify actual public prompts and generation config against A's plan")
+    p.add_argument("--allow-missing-public-references", action="store_true",
+                   help="Report absent references in an official public_test split without dropping its questions")
     p.add_argument("--reuse-requests", type=Path, action="append", default=[])
     p.add_argument("--reuse-predictions", type=Path, action="append", default=[])
     p.add_argument("--require-complete", action="store_true")
@@ -59,6 +61,7 @@ class Checker:
         self.manifest = {}
         self.samples = {}
         self.questions = {}
+        self.missing_references = set()
         self.expected = set()
         self.conditions = {}
         self.rows = {}
@@ -154,6 +157,10 @@ class Checker:
         self.manifest = self.read(self.args.manifest)
         self.manifest_hash = file_sha256(self.args.manifest)
         self.samples = self.validate_manifest(self.manifest)
+        if getattr(self.args, "allow_missing_public_references", False) and (
+                self.manifest["classification"] != "official"
+                or self.manifest.get("source_split") != "public_test"):
+            raise ContractError("Missing references may be reported only for the official public_test split")
         config = self.read(self.args.conditions) if conditions_config is None else conditions_config
         if self.args.plan:
             self.plan = self.read(self.args.plan)
@@ -217,7 +224,12 @@ class Checker:
                     raise ContractError("Duplicate answer or missing nonempty answer")
                 answers[row["interaction_id"]] = row
             if answers.keys() != self.samples.keys():
-                raise ContractError("Answers must cover entire manifest")
+                if not getattr(self.args, "allow_missing_public_references", False):
+                    raise ContractError("Answers must cover entire manifest")
+                self.missing_references = self.samples.keys() - answers.keys()
+                self.issue("missing_public_references", f"{len(self.missing_references)} public test questions lack references", warning=True)
+            if getattr(self.args, "allow_missing_public_references", False):
+                self.report["counts"]["answers"] = {"rows": len(answers), "missing_ids": sorted(self.missing_references)}
         else:
             self.report["missing_stages"].append("answers (A/E only)")
 
@@ -235,7 +247,11 @@ class Checker:
                 raise ContractError(f"{kind}: duplicate condition/ID/variant")
             result[key] = row
             runs[key[0]].add(row["run_id"])
-            statuses = (*STATUSES, "empty") if kind == "evidence" else STATUSES
+            statuses = STATUSES
+            if kind == "evidence":
+                statuses += ("empty",)
+            elif kind == "scores" and row["interaction_id"] in self.missing_references:
+                statuses += ("unscored",)
             if row.get("status") not in statuses:
                 raise ContractError(f"{kind}: invalid status")
             if row.get("status") in ("error", "blocked"):
@@ -280,6 +296,7 @@ class Checker:
         final_retrieval = (self.plan or {}).get("retrieval", {}).get("pipeline") == "champion_inspired_v1"
         for key, row in self.rows["evidence"].items():
             condition = self.conditions[key[0]]
+            mode = condition["evidence_mode"]
             candidates = row.get("candidates")
             if not isinstance(candidates, dict) or set(candidates) != {"web", "image"}:
                 raise ContractError("Evidence needs separate web/image candidates")
@@ -297,16 +314,23 @@ class Checker:
                 raise ContractError("Non-ok evidence cannot have selected documents")
             if row["status"] == "ok" and not row["selected"]:
                 raise ContractError("No documents must use empty status")
-            expected_image = None if condition["evidence_mode"] == "web" else self.samples[key[1]]["images"][key[2]]["image_sha256"]
+            expected_image = None if mode == "web" else self.samples[key[1]]["images"][key[2]]["image_sha256"]
             if row.get("query_image_sha256") != expected_image:
                 raise ContractError("Retrieval query image does not match condition/variant")
             if row.get("query") != self.questions[key[1]]["query"]:
                 raise ContractError("Retrieval query must be the unchanged current question")
-            if condition["evidence_mode"] == "web" and any(d["source"] != "web" for d in row["selected"]):
+            if mode == "web" and any(d["source"] != "web" for d in row["selected"]):
                 raise ContractError("Web condition uses Image-KG evidence")
             web_key = (key[1],)
             web_value = candidates["web"]
-            if final_retrieval:
+            if mode == "image":
+                source_status = row.get("source_status")
+                if (candidates["web"] or not isinstance(source_status, dict)
+                        or source_status.get("web") != "not_requested"
+                        or row.get("search_queries") != [] or "web_query_scope" in row
+                        or "web_query_image_sha256" in row):
+                    raise ContractError("Image-only condition must have no Web queries or evidence")
+            elif final_retrieval:
                 scope = row.get("web_query_scope")
                 queries = row.get("search_queries")
                 if scope not in ("image", "text") or web_scopes.setdefault(key[0], scope) != scope:
@@ -330,15 +354,16 @@ class Checker:
             if self.plan and row["status"] in ("ok", "empty"):
                 self.check_evidence_budget(key, row, condition)
             if row["status"] in ("ok", "empty"):
-                share_key = (key[1], key[2], condition["evidence_mode"])
+                share_key = (key[1], key[2], mode)
                 if share_key in shared and shared[share_key] != row["selected"]:
                     raise ContractError("Same evidence mode uses different documents across conditions")
                 shared[share_key] = row["selected"]
-                if web_key in web_queries and web_queries[web_key] != web_value:
-                    reason = "same retrieval scope" if final_retrieval else "same raw question"
-                    raise ContractError(f"Web candidates differ for the {reason}")
-                web_queries[web_key] = web_value
-                if condition["evidence_mode"] != "web":
+                if mode != "image":
+                    if web_key in web_queries and web_queries[web_key] != web_value:
+                        reason = "same retrieval scope" if final_retrieval else "same raw question"
+                        raise ContractError(f"Web candidates differ for the {reason}")
+                    web_queries[web_key] = web_value
+                if mode in ("fusion_fixed", "fusion_adaptive"):
                     pool_key = key[1:]
                     if pool_key in pools and pools[pool_key] != candidates:
                         raise ContractError("Fixed/adaptive conditions must share candidate pools")
@@ -355,7 +380,9 @@ class Checker:
             self.report["unverified_checks"].append("Plan has no retrieval budget; evidence quota not verified.")
             return
         mode = condition["evidence_mode"]
-        allocation_name = "web_only_allocation" if mode == "web" else "fixed_allocation"
+        allocation_name = {
+            "web": "web_only_allocation", "image": "image_only_allocation",
+        }.get(mode, "fixed_allocation")
         if mode == "fusion_adaptive":
             adaptive = self.plan.get("adaptive", {})
             thresholds = [adaptive.get("brightness_threshold"), adaptive.get("sharpness_threshold")]
@@ -528,7 +555,12 @@ class Checker:
             if planned_hash is not None and planned_hash != config_hash:
                 raise ContractError("Score evaluation_config_sha256 differs from plan judge config")
             prediction = self.rows["predictions"].get(key)
+            reference_missing = row["interaction_id"] in self.missing_references
+            if row["status"] == "unscored" and (not reference_missing or row.get("error_code") != "reference_missing"):
+                raise ContractError("Only missing public references can be recorded as unscored")
             if row["status"] == "ok":
+                if reference_missing:
+                    raise ContractError("Cannot score a question without a public reference")
                 if row.get("verdict") not in ("CORRECT", "WRONG", "MISSING"):
                     raise ContractError("Invalid score verdict")
                 if not is_sha256(row.get("prediction_sha256")):

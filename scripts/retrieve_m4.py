@@ -498,10 +498,13 @@ def query_image(retriever: ImageKGRetriever, path: Path) -> dict[str, Any]:
                       latency_ms=(time.perf_counter() - started) * 1000)
 
 
-def candidate_usable(row: dict[str, Any], *, need_image_query: bool) -> bool:
+def candidate_usable(
+    row: dict[str, Any], *, need_image_query: bool, need_web_query: bool = True
+) -> bool:
     web = row.get("web", {})
     image = row.get("image", {})
-    if web.get("status") not in ("ok", "empty"):
+    expected_web_statuses = ("ok", "empty") if need_web_query else ("not_requested",)
+    if web.get("status") not in expected_web_statuses:
         return False
     if row.get("image_file_status") not in ("ok", "not_requested"):
         return False
@@ -600,7 +603,7 @@ def combine_status(
     image_state: dict[str, Any],
 ) -> tuple[str, dict[str, str], bool, str | None]:
     """返回 (overall_status, source_status, degraded, error_code)。"""
-    web_status = web_state.get("status", "error")
+    web_status = "not_requested" if mode == "image" else web_state.get("status", "error")
     image_status = image_state.get("status", "not_requested")
     source_status = {"web": web_status, "image": image_status}
     if requires_image and image_file_status != "ok":
@@ -609,7 +612,7 @@ def combine_status(
     if mode != "web" and image_status == "blocked":
         return "blocked", source_status, False, image_state.get("error_code") or "image_blocked"
 
-    requested = ["web"] if mode == "web" else ["web", "image"]
+    requested = (mode,) if mode in ("web", "image") else ("web", "image")
     if all(source_status[source] == "error" for source in requested):
         return "error", source_status, False, "all_sources_failed"
     has_docs = any(web_state.get("docs", []) if source == "web" else image_state.get("docs", [])
@@ -683,7 +686,7 @@ def build_evidence_row(
         source_status["image"] = "not_requested"
 
     candidates = {
-        "web": list(web_state.get("docs", [])),
+        "web": list(web_state.get("docs", [])) if mode != "image" else [],
         "image": list(image_state.get("docs", [])) if mode != "web" else [],
     }
 
@@ -797,6 +800,8 @@ def main(argv: list[str] | None = None) -> int:
             args, manifest, samples, conditions
         )
         selected_conditions = [conditions[item] for item in condition_order]
+        if any(cond["evidence_mode"] == "image" for cond in selected_conditions):
+            raise StructuralError("请使用 scripts/retrieve_final.py 运行仅图像检索条件")
         modes = {cond["condition_id"]: cond["evidence_mode"] for cond in selected_conditions}
         uses_image = any(cond["uses_image"] for cond in selected_conditions)
         needs_image_query = any(cond["evidence_mode"] != "web" for cond in selected_conditions)

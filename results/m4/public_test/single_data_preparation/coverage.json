@@ -1,0 +1,52 @@
+{
+  "role": "single_eval",
+  "source_split": "public_test",
+  "source_revision": "e3a061380b9e5c7cab76f6001173872fe9149081",
+  "parquet_files": [
+    {
+      "name": "public_test-00000-of-00005.parquet",
+      "sha256": "c431338be920b9328191301072b8754e7988f356e3b945a41db612686784673d",
+      "rows": 388
+    },
+    {
+      "name": "public_test-00001-of-00005.parquet",
+      "sha256": "5984974966a288cd0796daee4015f136153391e5a68bd4ca18c2d896d681793e",
+      "rows": 387
+    },
+    {
+      "name": "public_test-00002-of-00005.parquet",
+      "sha256": "8caa6295012cbd807bcd9aae557b5efaa8f8c75b24f0dcf3a3916b8d30cc1545",
+      "rows": 387
+    },
+    {
+      "name": "public_test-00003-of-00005.parquet",
+      "sha256": "d8b1d7d8cfbb0c9737dda6672f93107bbaf4ae3f496e7a91877be807c20eb757",
+      "rows": 387
+    },
+    {
+      "name": "public_test-00004-of-00005.parquet",
+      "sha256": "ce00233b7df32de6ed81f6605524e9a66a6948be1235b9bc702108c6c590e552",
+      "rows": 387
+    }
+  ],
+  "source_sessions": 1936,
+  "source_turns": 1936,
+  "exported_sessions": 1449,
+  "embedded_sessions": 1422,
+  "external_sessions": 27,
+  "exported_turns": 1449,
+  "reference_count": 1449,
+  "missing_references": 0,
+  "answers_complete": true,
+  "duplicate_interaction_ids": 0,
+  "excluded_sessions": 487,
+  "excluded_by_reason": {
+    "image_http_429": 1,
+    "image_waiting_for_retry_after": 486
+  },
+  "image_retry_after_epoch": {
+    "upload.wikimedia.org": 1796289413.5401702
+  },
+  "excluded_turns": 487,
+  "manifest_sha256": "5c622e4deed52eb49380089fd639ea29b1bb84e55bf21382b40c4e652faf24cf"
+}

@@ -1,0 +1,59 @@
+{
+  "schema_version": "m4.v1",
+  "checked_at_utc": "2026-12-03T09:32:49.573803+00:00",
+  "valid": true,
+  "formal_ready": false,
+  "structural_handoff_complete": false,
+  "errors": [],
+  "warnings": [
+    {
+      "code": "missing_public_references",
+      "detail": "1 public test questions lack references"
+    },
+    {
+      "code": "partial",
+      "detail": "Only supplied stages checked; remaining stages await handoff."
+    }
+  ],
+  "missing_stages": [
+    "requests",
+    "predictions",
+    "scores"
+  ],
+  "counts": {
+    "data": {
+      "questions": 2894,
+      "sessions": 587,
+      "expected_condition_rows": 2894
+    },
+    "answers": {
+      "rows": 2893,
+      "missing_ids": [
+        "3187151f-94b8-4024-bc90-537b03532478"
+      ]
+    },
+    "evidence": {
+      "rows": 2894,
+      "statuses": {
+        "ok": 2894
+      }
+    }
+  },
+  "input_files_sha256": {
+    "D:\\jqxxxxq\\CH02-01\\search_indices\\public_test\\prepared\\multi_eval\\manifest.json": "52c5233f2bc1e7e304630a903a3346d9971a9d7080ecdfa56dc6e5340006e01c",
+    "D:\\jqxxxxq\\CH02-01\\experiments\\m4\\public_test\\conditions.json": "7d739abd5f6a8fa67b22cbef4ce55121e7d161bd3a1735653612e86558282e06",
+    "D:\\jqxxxxq\\CH02-01\\results\\m4\\public_test\\task3\\C_retrieval\\plan_final.json": "540e320dc52c571681fd4b941a04ee6df6308453a7daef7521eceaa3cb49049f",
+    "D:\\jqxxxxq\\CH02-01\\search_indices\\public_test\\prepared\\multi_eval\\questions.jsonl": "034683830f02c023c1d2559b2e093506ee77a828fb7bbd30b0e174402df49494",
+    "D:\\jqxxxxq\\CH02-01\\search_indices\\public_test\\prepared\\multi_eval\\answers.jsonl": "1c5e34ad2c52d01db75e723fd0f4ac6a849abf71a806370a5b846c92aa86c05f",
+    "D:\\jqxxxxq\\CH02-01\\results\\m4\\public_test\\task3\\C_retrieval\\evidence.jsonl": "ae2bca8562c11cbdb6e46b9b5ca21115f305ef6f2403d8e15946de6eb5be6929"
+  },
+  "unverified_checks": [
+    "Dataset/index/provider provenance and real API transmission require source records.",
+    "Image hashes check bytes; full image decoding remains B/C/D's responsibility.",
+    "Summary semantic fidelity, judge correctness and tokenizer truncation require D/E checks.",
+    "Formal configuration freeze and development-only parameter choice need the freeze record.",
+    "History/summary prompt templates and actual provider transmission need D's adapter audit.",
+    "Adaptive quality values must be traced back to B's measured images; this checker verifies declared values and quotas."
+  ],
+  "technical_failures": 0
+}

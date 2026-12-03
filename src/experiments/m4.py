@@ -26,7 +26,17 @@ EXPECTED = {
     "vision_adaptive_none": (True, "fusion_adaptive", "none"),
 }
 VARIANTS = list(IMAGE_VARIANTS)
-GENERATION_SNAPSHOT_EXPERIMENTS = {"exp1", "exp2", "exp3", "exp4", "exp5", "exp6"}
+COURSE_EXPERIMENTS = tuple(f"exp{i}" for i in range(1, 7))
+PUBLIC_TEST_TRACKS = {
+    "public_task1": ("vision_image_none", "single_eval"),
+    "public_task2": ("vision_fusion_none", "single_eval"),
+    "public_task3": ("vision_fusion_summary", "multi_eval"),
+}
+PUBLIC_TEST_DATASETS = {
+    "single_eval": "crag-mm-2025/crag-mm-single-turn-public",
+    "multi_eval": "crag-mm-2025/crag-mm-multi-turn-public",
+}
+GENERATION_SNAPSHOT_EXPERIMENTS = set(COURSE_EXPERIMENTS) | set(PUBLIC_TEST_TRACKS)
 # source_dev/target_dev/quality_dev are manifest roles, not split values.
 DEV_SPLITS = {"dev"}
 
@@ -44,27 +54,44 @@ def validate_plan(plan: dict, conditions: dict) -> None:
     _require(isinstance(plan, dict) and isinstance(conditions, dict), "Plan and conditions must be objects")
     _require(not find_secret_keys(plan) and not find_secret_keys(conditions), "Do not put credentials in shared config")
     _require(plan.get("schema_version") == conditions.get("schema_version") == "m4.v1", "Expected m4.v1")
+    public = plan.get("benchmark_split") == "public_test"
+    expected_conditions = EXPECTED
+    if public:
+        expected_conditions = {
+            "vision_image_none": (True, "image", "none"),
+            "vision_fusion_none": EXPECTED["vision_fusion_none"],
+            "vision_fusion_summary": EXPECTED["vision_fusion_summary"],
+        }
     rows = conditions.get("conditions", [])
     _require(isinstance(rows, list) and all(isinstance(row, dict) for row in rows), "conditions must be objects")
     mapping = {row.get("condition_id"): row for row in rows}
-    _require(len(rows) == len(EXPECTED) == len(mapping) and set(mapping) == set(EXPECTED), "Seven shared condition IDs required, without duplicates")
-    for ident, expected in EXPECTED.items():
+    _require(len(rows) == len(mapping) and set(mapping) == set(expected_conditions), "Expected condition IDs without duplicates")
+    for ident, expected in expected_conditions.items():
         row = mapping[ident]
         actual = (row.get("uses_image"), row.get("evidence_mode"), row.get("history_strategy"))
         _require(type(row.get("uses_image")) is bool and actual == expected, "Condition semantics changed: " + ident)
     exps = plan.get("experiments", [])
-    _require(isinstance(exps, list) and len(exps) == 6 and {x.get("experiment_id") for x in exps} == {f"exp{i}" for i in range(1, 7)}, "Exactly experiments 1-6 required")
+    expected_experiments = set(PUBLIC_TEST_TRACKS if public else COURSE_EXPERIMENTS)
+    _require(isinstance(exps, list) and len(exps) == len(expected_experiments)
+             and all(isinstance(exp, dict) for exp in exps)
+             and {exp.get("experiment_id") for exp in exps} == expected_experiments,
+             "Expected experiment IDs without duplicates")
     for exp in exps:
         ids = exp.get("conditions", [])
-        _require(bool(ids) and len(ids) == len(set(ids)) and set(ids) <= set(EXPECTED), "Invalid experiment conditions")
+        _require(bool(ids) and len(ids) == len(set(ids)) and set(ids) <= set(expected_conditions), "Invalid experiment conditions")
         _require(bool(exp.get("manifest_roles")), "Manifest roles required")
         variants = exp.get("variants", [])
         _require(bool(variants) and len(variants) == len(set(variants)) and set(variants) <= set(VARIANTS), "Unknown or repeated image variant")
-        if exp["experiment_id"] in ("exp4", "exp6"):
+        if public:
+            condition, role = PUBLIC_TEST_TRACKS[exp["experiment_id"]]
+            _require(ids == [condition] and exp["manifest_roles"] == [role]
+                     and variants == ["clean"] and "new_conditions" not in exp,
+                     "Public test tracks require their designated condition, role and original images")
+        elif exp["experiment_id"] in ("exp4", "exp6"):
             _require(set(variants) == set(VARIANTS), "Experiments 4 and 6 require all six image variants")
     _require(plan.get("image_variants") == VARIANTS, "Expected six shared image variants")
     profiles = plan.get("scale_profiles", {})
-    _require(plan.get("active_scale") in profiles, "Unknown active scale")
+    _require(public or plan.get("active_scale") in profiles, "Unknown active scale")
     for size in profiles.values():
         _require(all(type(size.get(k)) is int and size[k] > 0 for k in ("single_questions", "multi_sessions", "robust_questions")), "Positive integer sizes required")
         _require(size["robust_questions"] <= size["single_questions"], "Robustness questions must be a subset of single-turn questions")
@@ -72,9 +99,15 @@ def validate_plan(plan: dict, conditions: dict) -> None:
     total = retrieval["total_evidence_chars"]
     _require(type(total) is int and total > 0, "Positive shared evidence character budget required")
     _require(retrieval.get("evidence_budget_unit") == "unicode_characters", "Character budget must not be called a token budget")
-    for name in ("fixed_allocation", "adaptive_allocation", "web_only_allocation"):
+    allocation_names = ("fixed_allocation", "adaptive_allocation", "web_only_allocation")
+    if public:
+        allocation_names += ("image_only_allocation",)
+    for name in allocation_names:
         quotas = retrieval[name]
         _require(set(quotas) == {"web", "image"} and all(type(v) is int and v >= 0 for v in quotas.values()) and sum(quotas.values()) == total, "Source quotas must equal the shared budget")
+    if public:
+        _require(retrieval.get("image_only_allocation") == {"web": 0, "image": total},
+                 "Public Task 1 assigns its evidence budget to Image-KG only")
     _require(not retrieval.get("use_history_in_query") and not retrieval.get("use_reference_answers"), "Current experiments keep retrieval independent of history and reference answers")
     _require(plan["history"]["window_turns"] == 2, "window2 means two completed question-answer turns")
     _require(plan["evaluation"]["response_max_tokens"] == 75, "Evaluation response cap must remain 75 tokens")
@@ -85,8 +118,9 @@ def validate_plan(plan: dict, conditions: dict) -> None:
 
 def plan_report(plan: dict, conditions: dict, experiments: list[str] | None = None) -> dict:
     validate_plan(plan, conditions)
-    selected = experiments or [f"exp{i}" for i in range(1, 7)]
-    _require(bool(selected) and len(selected) == len(set(selected)) and set(selected) <= {f"exp{i}" for i in range(1, 7)}, "Unknown or repeated experiment")
+    available = list(PUBLIC_TEST_TRACKS if plan.get("benchmark_split") == "public_test" else COURSE_EXPERIMENTS)
+    selected = experiments or available
+    _require(bool(selected) and len(selected) == len(set(selected)) and set(selected) <= set(available), "Unknown or repeated experiment")
     pending: list[dict] = []
     def need(ok: bool, field: str, owner: str, explanation: str) -> None:
         if not ok:
@@ -100,7 +134,7 @@ def plan_report(plan: dict, conditions: dict, experiments: list[str] | None = No
         if key.endswith("sha256"):
             valid = valid and bool(re.fullmatch(r"[0-9a-f]{64}", value))
         need(valid, "evaluation." + key, "E 张子轩", "Current common judging configuration and its canonical hash")
-    if set(selected) & {"exp2", "exp3"}:
+    if set(selected) & {"exp2", "exp3", "public_task3"}:
         limit = plan["history"].get("max_input_tokens")
         need(type(limit) is int and limit > plan["generation"]["max_tokens"], "history.max_input_tokens", "D 熊天赐", "Model context budget including image/request overhead; full history never silently truncated")
         need(bool(plan["history"].get("token_counter_id")), "history.token_counter_id", "D 熊天赐", "Real tokenizer/counting implementation compatible with chosen model")
@@ -123,6 +157,8 @@ def plan_report(plan: dict, conditions: dict, experiments: list[str] | None = No
 
 
 def estimate_calls(plan: dict, *, turns: int | None = None) -> dict:
+    _require(plan.get("benchmark_split") != "public_test",
+             "Public test workload is set by the official split manifests, not a course scale profile")
     size = plan["scale_profiles"][plan["active_scale"]]
     sessions = size["multi_sessions"]
     turn_count = turns if turns is not None else sessions * 5
@@ -337,7 +373,7 @@ def snapshot(plan_path: Path, conditions_path: Path, manifests: dict[str, Path],
     if generation_inputs is not None:
         _require(len(experiments) == 1 and experiments[0] in GENERATION_SNAPSHOT_EXPERIMENTS
                  and set(generation_inputs) == {"questions", "evidence"},
-                 "A generation snapshot requires one experiment from exp1 through exp6, questions and evidence")
+                 "A generation snapshot requires one supported experiment, questions and evidence")
         if generation_role is None and len(required_roles) == 1:
             generation_role = required_roles[0]
         _require(generation_role in required_roles, "Specify which experiment manifest role the generation inputs belong to")
@@ -362,6 +398,9 @@ def snapshot(plan_path: Path, conditions_path: Path, manifests: dict[str, Path],
         manifest = load_json(path)
         _require(isinstance(manifest, dict) and manifest.get("schema_version") == "m4.v1", "Expected M4 manifest")
         _require(manifest.get("classification") == "official", "Synthetic fixtures cannot freeze a formal configuration")
+        if plan.get("benchmark_split") == "public_test":
+            _require(manifest.get("source_split") == "public_test" and manifest.get("dataset_id") == PUBLIC_TEST_DATASETS[role],
+                     "The public benchmark requires the official public_test manifest for this role")
         _require(not find_secret_keys(manifest), "Manifest must not contain credential fields")
         _require(not reference_fields(manifest), "Problem-side manifest must not contain reference answers")
         _require(isinstance(manifest.get("revision"), str) and bool(re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", manifest["revision"])), "Immutable dataset revision required")

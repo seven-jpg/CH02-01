@@ -13,7 +13,10 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from src.contracts.m3 import ContractError, file_sha256, load_json, parse_json
-from src.experiments.m4 import calibrate_quality, estimate_calls, plan_report, select_dev_condition, snapshot
+from src.experiments.m4 import (
+    COURSE_EXPERIMENTS, PUBLIC_TEST_TRACKS, calibrate_quality, estimate_calls, plan_report,
+    select_dev_condition, snapshot,
+)
 
 
 def rows(path: Path) -> list[dict]:
@@ -28,7 +31,7 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("command", choices=["check", "workload", "calibrate-quality", "select-domain", "snapshot", "snapshot-generation"])
     result.add_argument("--plan", type=Path, default=ROOT / "experiments/m4/plan.json")
     result.add_argument("--conditions", type=Path, default=ROOT / "experiments/m4/conditions.json")
-    result.add_argument("--experiment", action="append", choices=[f"exp{i}" for i in range(1, 7)])
+    result.add_argument("--experiment", action="append", choices=[*COURSE_EXPERIMENTS, *PUBLIC_TEST_TRACKS])
     result.add_argument("--manifest", action="append", default=[], metavar="ROLE=PATH")
     result.add_argument("--quality", type=Path)
     result.add_argument("--scores", type=Path)

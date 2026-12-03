@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import unittest
 
+from scripts.retrieve_m4 import build_evidence_row, candidate_usable
 from src.retrieval.fusion import (
     Allocation,
     FusionError,
@@ -30,6 +31,7 @@ PLAN = {
         "fixed_allocation": {"web": 5, "image": 7},
         "adaptive_allocation": {"web": 8, "image": 4},
         "web_only_allocation": {"web": 12, "image": 0},
+        "image_only_allocation": {"web": 0, "image": 12},
     }
 }
 
@@ -100,12 +102,38 @@ class FusionTests(unittest.TestCase):
     def test_allocation_modes(self):
         self.assertEqual(allocation_for_mode("web", triggered=False, total_chars=12, plan=PLAN).as_dict(),
                          {"web": 12, "image": 0})
+        self.assertEqual(allocation_for_mode("image", triggered=False, total_chars=12, plan=PLAN).as_dict(),
+                         {"web": 0, "image": 12})
         self.assertEqual(allocation_for_mode("fusion_fixed", triggered=True, total_chars=12, plan=PLAN).as_dict(),
                          {"web": 5, "image": 7})
         self.assertEqual(allocation_for_mode("fusion_adaptive", triggered=False, total_chars=12, plan=PLAN).as_dict(),
                          {"web": 5, "image": 7})
         self.assertEqual(allocation_for_mode("fusion_adaptive", triggered=True, total_chars=12, plan=PLAN).as_dict(),
                          {"web": 8, "image": 4})
+
+    def test_image_only_ignores_web_from_shared_candidate_pool(self):
+        image_sha = "a" * 64
+        sample = {"interaction_id": "q1", "session_id": "s1", "turn_index": 0,
+                  "split": "test", "images": {"clean": {"image_sha256": image_sha}}}
+        image = {"status": "ok", "docs": [doc("image", "i1", "i" * 15)]}
+        candidate = {
+            "web": {"status": "ok", "docs": [doc("web", "w1", "web hit")]},
+            "image": image, "image_file_status": "ok",
+        }
+        result = build_evidence_row(
+            key=("vision_image_none", "q1", "clean"), sample=sample, question={"query": "What is this?"},
+            condition={"evidence_mode": "image", "uses_image": True}, candidate=candidate,
+            run_id="task1", manifest_sha="manifest", plan_sha="plan", retrieval_config_sha="config",
+            plan=PLAN, quality=None,
+        )
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["source_status"], {"web": "not_requested", "image": "ok"})
+        self.assertEqual(result["candidates"]["web"], [])
+        self.assertEqual([item["text"] for item in result["selected"]], ["i" * 12])
+        self.assertEqual(result["query_image_sha256"], image_sha)
+        candidate["web"] = {"status": "not_requested", "docs": []}
+        self.assertTrue(candidate_usable(candidate, need_image_query=True, need_web_query=False))
+        self.assertFalse(candidate_usable(candidate, need_image_query=True))
 
     def test_dedupe_preserves_web_before_image(self):
         candidates = {
