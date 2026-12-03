@@ -11,14 +11,16 @@ from src.contracts.m4 import (
     load_json, query_sha256, read_jsonl, row_key,
 )
 from src.evaluation.score import cache_key, deterministic, messages, truncate
-from src.experiments.m4 import COURSE_EXPERIMENTS, PUBLIC_TEST_TRACKS, validate_target_evidence, validate_target_selection
+from src.experiments.m4 import (
+    COURSE_EXPERIMENTS, PUBLIC_TEST_TRACKS, VALIDATION_TRACKS, validate_target_evidence, validate_target_selection,
+)
 from src.retrieval.fusion import FusionError, adaptive_quality_payload
 
 
 COMMON = ("schema_version", "condition_id", "interaction_id", "image_variant",
           "manifest_sha256", "session_id", "turn_index", "split")
 POINTS = {"CORRECT": 1, "WRONG": -1, "MISSING": 0}
-SCORING_EXPERIMENTS = (*COURSE_EXPERIMENTS, *PUBLIC_TEST_TRACKS)
+SCORING_EXPERIMENTS = (*COURSE_EXPERIMENTS, *PUBLIC_TEST_TRACKS, *VALIDATION_TRACKS)
 DOMAIN_ROLES = ("source_dev", "target_dev", "target_test")
 FIXED_FUSION = "vision_fusion_none"
 ADAPTIVE_FUSION = "vision_adaptive_none"

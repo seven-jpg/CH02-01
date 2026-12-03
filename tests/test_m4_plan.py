@@ -184,6 +184,34 @@ class M4PlanTests(unittest.TestCase):
             self.assertEqual({name: file_sha256(source) for name, source in inputs.items()},
                              result["generation_inputs"])
 
+    def test_validation_task1_binds_exact_subset_and_rejects_public_test(self):
+        settings = ROOT / "experiments/m4/validation_task1"
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            _, fixtures = self.write_snapshot_inputs(directory)
+            manifest = fixtures["robust_eval"]
+            value = load_json(manifest)
+            value["dataset_id"] = "crag-mm-2025/crag-mm-single-turn-public"
+            plan = load_json(settings / "plan.json")
+            plan_path = directory / "validation.json"
+            roles = {"single_eval": manifest}
+
+            def freeze():
+                plan_path.write_text(json.dumps(plan), encoding="utf-8")
+                return snapshot(plan_path, settings / "conditions.json", roles, ["validation_task1"])
+
+            manifest.write_text(json.dumps(value), encoding="utf-8")
+            plan["validation_subset_manifest_sha256"] = file_sha256(manifest)
+            self.assertEqual(1, freeze()["manifests"]["single_eval"]["samples"])
+            manifest.write_text(json.dumps(value) + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(ContractError, "same frozen course single_eval manifest"):
+                freeze()
+            value["source_split"] = "public_test"
+            manifest.write_text(json.dumps(value), encoding="utf-8")
+            plan["validation_subset_manifest_sha256"] = file_sha256(manifest)
+            with self.assertRaisesRegex(ContractError, "same frozen course single_eval manifest"):
+                freeze()
+
     def test_exp3_new_generation_does_not_require_exp2_history_settings(self):
         conditions_path = ROOT / "experiments/m4/conditions.json"
         with tempfile.TemporaryDirectory() as folder:

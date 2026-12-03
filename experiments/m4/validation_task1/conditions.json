@@ -1,0 +1,11 @@
+{
+  "schema_version": "m4.v1",
+  "conditions": [
+    {
+      "condition_id": "vision_image_none",
+      "uses_image": true,
+      "evidence_mode": "image",
+      "history_strategy": "none"
+    }
+  ]
+}

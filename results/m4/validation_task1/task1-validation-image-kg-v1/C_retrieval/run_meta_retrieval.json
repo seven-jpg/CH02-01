@@ -1,0 +1,38 @@
+{
+  "candidate_rows": 100,
+  "conditions": [
+    "vision_image_none"
+  ],
+  "evidence_rows": 100,
+  "failed_web_queries": 0,
+  "final_retrieval": {
+    "ground_web_with_image": false,
+    "max_queries": 0,
+    "reranker": null,
+    "strategy": "champion_inspired_v1",
+    "web_evidence_limit": 0,
+    "web_hits_per_query": 0
+  },
+  "finished_at": "2026-12-03T13:20:18.060941+00:00",
+  "manifest_sha256": "f2d11f1862f898489c18faf62ef1a98dd7622a8271779aad4e0776fa154c5397",
+  "plan_sha256": "882096e160bd45dda3126753e14a85ef01a9c6d5657075a8b45354659a9f4b64",
+  "quality_sha256": null,
+  "query_kinds": {},
+  "questions_sha256": "b2b5ce299f227c8002dcc3bae401fe1f579f8737b97e6e01c220493147596c28",
+  "resumed_checkpoint_rows": 0,
+  "retrieval_config_sha256": "b19b3e33cb71601fc8957f6b1918342649a00a893a055af08c102b7aad11f791",
+  "reused_candidate_rows": 0,
+  "reused_image_rows": 100,
+  "run_id_prefix": "task1-validation-image-kg-v1",
+  "schema_version": "m4.v1",
+  "source_candidates": "results\\m4\\exp1\\exp1-final-rag-v1\\C_retrieval\\candidates.jsonl",
+  "source_candidates_sha256": "15e0a25a60320399886b65b06b407cf412bebb0dc31538b1c550856593e8a5e0",
+  "status_counts": {
+    "ok": 100
+  },
+  "technical_failures": 0,
+  "unique_web_searches": 0,
+  "variants": [
+    "clean"
+  ]
+}

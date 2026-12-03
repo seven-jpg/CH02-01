@@ -27,16 +27,19 @@ EXPECTED = {
 }
 VARIANTS = list(IMAGE_VARIANTS)
 COURSE_EXPERIMENTS = tuple(f"exp{i}" for i in range(1, 7))
+IMAGE_ONLY_CONDITION = (True, "image", "none")
 PUBLIC_TEST_TRACKS = {
     "public_task1": ("vision_image_none", "single_eval"),
     "public_task2": ("vision_fusion_none", "single_eval"),
     "public_task3": ("vision_fusion_summary", "multi_eval"),
 }
+VALIDATION_TRACKS = {"validation_task1": ("vision_image_none", "single_eval")}
+BENCHMARK_TRACKS = {"public_test": PUBLIC_TEST_TRACKS, "validation": VALIDATION_TRACKS}
 PUBLIC_TEST_DATASETS = {
     "single_eval": "crag-mm-2025/crag-mm-single-turn-public",
     "multi_eval": "crag-mm-2025/crag-mm-multi-turn-public",
 }
-GENERATION_SNAPSHOT_EXPERIMENTS = set(COURSE_EXPERIMENTS) | set(PUBLIC_TEST_TRACKS)
+GENERATION_SNAPSHOT_EXPERIMENTS = set(COURSE_EXPERIMENTS) | set(PUBLIC_TEST_TRACKS) | set(VALIDATION_TRACKS)
 # source_dev/target_dev/quality_dev are manifest roles, not split values.
 DEV_SPLITS = {"dev"}
 
@@ -54,14 +57,13 @@ def validate_plan(plan: dict, conditions: dict) -> None:
     _require(isinstance(plan, dict) and isinstance(conditions, dict), "Plan and conditions must be objects")
     _require(not find_secret_keys(plan) and not find_secret_keys(conditions), "Do not put credentials in shared config")
     _require(plan.get("schema_version") == conditions.get("schema_version") == "m4.v1", "Expected m4.v1")
-    public = plan.get("benchmark_split") == "public_test"
+    benchmark_split = plan.get("benchmark_split")
+    _require(benchmark_split is None or benchmark_split in BENCHMARK_TRACKS, "Unknown benchmark split")
+    tracks = BENCHMARK_TRACKS.get(benchmark_split)
     expected_conditions = EXPECTED
-    if public:
-        expected_conditions = {
-            "vision_image_none": (True, "image", "none"),
-            "vision_fusion_none": EXPECTED["vision_fusion_none"],
-            "vision_fusion_summary": EXPECTED["vision_fusion_summary"],
-        }
+    if tracks:
+        track_conditions = {"vision_image_none": IMAGE_ONLY_CONDITION, **EXPECTED}
+        expected_conditions = {ident: track_conditions[ident] for ident, _ in tracks.values()}
     rows = conditions.get("conditions", [])
     _require(isinstance(rows, list) and all(isinstance(row, dict) for row in rows), "conditions must be objects")
     mapping = {row.get("condition_id"): row for row in rows}
@@ -71,7 +73,7 @@ def validate_plan(plan: dict, conditions: dict) -> None:
         actual = (row.get("uses_image"), row.get("evidence_mode"), row.get("history_strategy"))
         _require(type(row.get("uses_image")) is bool and actual == expected, "Condition semantics changed: " + ident)
     exps = plan.get("experiments", [])
-    expected_experiments = set(PUBLIC_TEST_TRACKS if public else COURSE_EXPERIMENTS)
+    expected_experiments = set(tracks or COURSE_EXPERIMENTS)
     _require(isinstance(exps, list) and len(exps) == len(expected_experiments)
              and all(isinstance(exp, dict) for exp in exps)
              and {exp.get("experiment_id") for exp in exps} == expected_experiments,
@@ -82,16 +84,16 @@ def validate_plan(plan: dict, conditions: dict) -> None:
         _require(bool(exp.get("manifest_roles")), "Manifest roles required")
         variants = exp.get("variants", [])
         _require(bool(variants) and len(variants) == len(set(variants)) and set(variants) <= set(VARIANTS), "Unknown or repeated image variant")
-        if public:
-            condition, role = PUBLIC_TEST_TRACKS[exp["experiment_id"]]
+        if tracks:
+            condition, role = tracks[exp["experiment_id"]]
             _require(ids == [condition] and exp["manifest_roles"] == [role]
                      and variants == ["clean"] and "new_conditions" not in exp,
-                     "Public test tracks require their designated condition, role and original images")
+                     "Benchmark tracks require their designated condition, role and original images")
         elif exp["experiment_id"] in ("exp4", "exp6"):
             _require(set(variants) == set(VARIANTS), "Experiments 4 and 6 require all six image variants")
     _require(plan.get("image_variants") == VARIANTS, "Expected six shared image variants")
     profiles = plan.get("scale_profiles", {})
-    _require(public or plan.get("active_scale") in profiles, "Unknown active scale")
+    _require(bool(tracks) or plan.get("active_scale") in profiles, "Unknown active scale")
     for size in profiles.values():
         _require(all(type(size.get(k)) is int and size[k] > 0 for k in ("single_questions", "multi_sessions", "robust_questions")), "Positive integer sizes required")
         _require(size["robust_questions"] <= size["single_questions"], "Robustness questions must be a subset of single-turn questions")
@@ -100,14 +102,17 @@ def validate_plan(plan: dict, conditions: dict) -> None:
     _require(type(total) is int and total > 0, "Positive shared evidence character budget required")
     _require(retrieval.get("evidence_budget_unit") == "unicode_characters", "Character budget must not be called a token budget")
     allocation_names = ("fixed_allocation", "adaptive_allocation", "web_only_allocation")
-    if public:
+    if tracks:
         allocation_names += ("image_only_allocation",)
     for name in allocation_names:
         quotas = retrieval[name]
         _require(set(quotas) == {"web", "image"} and all(type(v) is int and v >= 0 for v in quotas.values()) and sum(quotas.values()) == total, "Source quotas must equal the shared budget")
-    if public:
+    if tracks:
         _require(retrieval.get("image_only_allocation") == {"web": 0, "image": total},
-                 "Public Task 1 assigns its evidence budget to Image-KG only")
+                 "Task 1 assigns its evidence budget to Image-KG only")
+    if benchmark_split == "validation":
+        _require(is_sha256(plan.get("validation_subset_manifest_sha256")),
+                 "Validation Task 1 needs the frozen course single_eval manifest hash")
     _require(not retrieval.get("use_history_in_query") and not retrieval.get("use_reference_answers"), "Current experiments keep retrieval independent of history and reference answers")
     _require(plan["history"]["window_turns"] == 2, "window2 means two completed question-answer turns")
     _require(plan["evaluation"]["response_max_tokens"] == 75, "Evaluation response cap must remain 75 tokens")
@@ -118,7 +123,7 @@ def validate_plan(plan: dict, conditions: dict) -> None:
 
 def plan_report(plan: dict, conditions: dict, experiments: list[str] | None = None) -> dict:
     validate_plan(plan, conditions)
-    available = list(PUBLIC_TEST_TRACKS if plan.get("benchmark_split") == "public_test" else COURSE_EXPERIMENTS)
+    available = list(BENCHMARK_TRACKS.get(plan.get("benchmark_split")) or COURSE_EXPERIMENTS)
     selected = experiments or available
     _require(bool(selected) and len(selected) == len(set(selected)) and set(selected) <= set(available), "Unknown or repeated experiment")
     pending: list[dict] = []
@@ -157,8 +162,8 @@ def plan_report(plan: dict, conditions: dict, experiments: list[str] | None = No
 
 
 def estimate_calls(plan: dict, *, turns: int | None = None) -> dict:
-    _require(plan.get("benchmark_split") != "public_test",
-             "Public test workload is set by the official split manifests, not a course scale profile")
+    _require(plan.get("benchmark_split") is None,
+             "Benchmark workload is set by its frozen dataset, not a course scale profile")
     size = plan["scale_profiles"][plan["active_scale"]]
     sessions = size["multi_sessions"]
     turn_count = turns if turns is not None else sessions * 5
@@ -401,6 +406,11 @@ def snapshot(plan_path: Path, conditions_path: Path, manifests: dict[str, Path],
         if plan.get("benchmark_split") == "public_test":
             _require(manifest.get("source_split") == "public_test" and manifest.get("dataset_id") == PUBLIC_TEST_DATASETS[role],
                      "The public benchmark requires the official public_test manifest for this role")
+        elif plan.get("benchmark_split") == "validation":
+            _require(manifest.get("dataset_id") == PUBLIC_TEST_DATASETS[role]
+                     and manifest.get("source_split", "validation") == "validation"
+                     and file_sha256(path) == plan["validation_subset_manifest_sha256"],
+                     "Validation Task 1 requires the same frozen course single_eval manifest")
         _require(not find_secret_keys(manifest), "Manifest must not contain credential fields")
         _require(not reference_fields(manifest), "Problem-side manifest must not contain reference answers")
         _require(isinstance(manifest.get("revision"), str) and bool(re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", manifest["revision"])), "Immutable dataset revision required")
