@@ -29,18 +29,19 @@
 
 ## 与竞赛公开成绩对照
 
-本组取新版单轮多源条件中表现最好的固定融合，以及有图多轮上下文策略中表现最好的摘要。双方成绩并列用于课设阶段比较。
+本组 Task 1 使用原图与 Top-1 Image-KG，Task 2 取新版单轮多源条件中表现最好的固定融合，Task 3 取有图多轮上下文策略中表现最好的摘要。双方成绩并列用于课设阶段比较。
 
 | 竞赛任务 | 本组条件与评分范围 | 本组正确率 / Truthfulness | AIcrowd 公开榜首正确率 / Truthfulness | 榜首与本组的 Truthfulness 分差 |
 | --- | --- | ---: | ---: | ---: |
+| Task 1 单源增强 | 课程单轮验证集，原图＋Top-1 Image-KG，100/100 题 | 15.00% / −0.670 | Dianping-Trust-Safety，18.1% / +0.073 | +0.743 |
 | Task 2 多源增强 | 实验 1，有图＋固定融合，100/100 题 | 22.00% / −0.560 | db3，21.8% / +0.124 | +0.684 |
 | Task 3 多轮问答 | 实验 2，摘要，138/138 轮、30/30 个完整会话 | 36.96% / −0.246 | BlackPearl，26.9% / +0.175 | +0.421 |
 
-本组用公开 validation 的固定抽样和 DeepSeek-V4.1-Flash 裁判，官方参考实现的默认裁判是 GPT-4o。AIcrowd Phase 2 公开榜显示私有测试集的自动评测结果，获奖结果另经人工终评。 [官方参考裁判配置](https://github.com/facebookresearch/CRAG-MM/blob/main/evaluation/config.py#L16) · [Phase 2 公告](https://discourse.aicrowd.com/t/phase-2-now-open-important-updates-and-announcements/17080) · [自动评测与终评规则](https://www.aicrowd.com/challenges/meta-crag-mm-challenge-2025/challenge_rules) · [Task 2 公开榜](https://www.aicrowd.com/challenges/meta-crag-mm-challenge-2025/problems/multi-source-augmentation/leaderboards) · [Task 3 公开榜](https://www.aicrowd.com/challenges/meta-crag-mm-challenge-2025/problems/multi-turn-qa/leaderboards)
+本组用公开 validation 的固定抽样和 DeepSeek-V4.1-Flash 裁判，官方参考实现的默认裁判是 GPT-4o。AIcrowd Phase 2 公开榜显示私有测试集的自动评测结果，获奖结果另经人工终评。 [官方参考裁判配置](https://github.com/facebookresearch/CRAG-MM/blob/main/evaluation/config.py#L16) · [Phase 2 公告](https://discourse.aicrowd.com/t/phase-2-now-open-important-updates-and-announcements/17080) · [自动评测与终评规则](https://www.aicrowd.com/challenges/meta-crag-mm-challenge-2025/challenge_rules) · [Task 1 公开榜](https://www.aicrowd.com/challenges/meta-crag-mm-challenge-2025/problems/single-source-augmentation/leaderboards) · [Task 2 公开榜](https://www.aicrowd.com/challenges/meta-crag-mm-challenge-2025/problems/multi-source-augmentation/leaderboards) · [Task 3 公开榜](https://www.aicrowd.com/challenges/meta-crag-mm-challenge-2025/problems/multi-turn-qa/leaderboards)
 
 表中本组单轮按题、多轮按全部 138 轮计算正确率和 Truthfulness。Task 3 榜首的 Truthfulness 与榜上正确率减错误率的数值一致。摘要组按公开参考代码的提前停止规则复算后，会话等权的 Truthfulness 为 −0.095，详见会话对照。表中分差仅供课设参考。 [实验 1 逐题统计](exp1/exp1-final-rag-v1/E_evaluation/analysis.json) · [实验 2 逐轮统计](exp2/exp2-final-rag-v1/E_evaluation/analysis.json) · [实验 2 会话复算](exp2/exp2-final-rag-v1/E_evaluation/session_comparison.json)
 
-单轮两边正确率接近，本组固定融合的错误率为 78.0%、拒答率为 0.0%，榜首对应的 Hallucination 和 Missing 为 9.4% 和 68.8%。这个分布解释了单轮为何在正确率接近时仍出现较大的 Truthfulness 分差。多轮也应结合错误与拒答分布及会话聚合解读。题集、裁判及系统配置各自对分差的贡献需要在共享评测设置下才能估计。 [本组单轮结果](exp1/exp1-final-rag-v1/E_evaluation/README.md) · [Task 2 公开榜](https://www.aicrowd.com/challenges/meta-crag-mm-challenge-2025/problems/multi-source-augmentation/leaderboards)
+两项单轮任务的正确率与对应榜首接近。本组 Task 1 和 Task 2 分别有 82.0% 和 78.0% 的回答计为 −1 分，其中包含部分未命中规则的拒答。两项任务按规则识别的拒答分别占 3.0% 和 0.0%。对应榜首的 Hallucination 分别为 10.8% 和 9.4%，Missing 分别为 71.1% 和 68.8%。两边计入 −1 分的比例差异在算式上解释了大部分 Truthfulness 分差。 [Task 1 评分与复核](validation_task1/task1-validation-image-kg-v1/README.md#评分与离线复核) · [Task 2 本组结果](exp1/exp1-final-rag-v1/E_evaluation/README.md)
 
 ## 离线复现
 
