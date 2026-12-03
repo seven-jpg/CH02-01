@@ -10,7 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from scripts.evaluate_m4 import emit, source_scores
+from scripts.evaluate_m4 import emit, reused_score_row, source_scores
 from src.contracts.m4 import ContractError, config_sha256, file_sha256, load_json, object_sha256, read_jsonl, row_key
 from src.evaluation.m4 import Handoff, SCORING_EXPERIMENTS, check_target_method, verify_scores
 from src.evaluation.m4_analysis import compare_session_truthfulness, paired, summarize
@@ -116,11 +116,9 @@ def execute(args):
     verify_scores(handoff, {key: indexed[key] for key in prepared}, prepared, config_hash, meta["run_id"],
                   Judge(config, settings, output / "judge_requests.jsonl", "replay"))
     for key, row in original.items():
-        expected = {**row, "run_id": meta["run_id"],
-                    "reused_from": {**handoff.reuse[key], "run_id": row["run_id"],
-                                    "source_generation_run_id": row["source_generation_run_id"]}}
+        expected = reused_score_row(handoff, key, row, meta["run_id"])
         if indexed[key] != expected:
-            raise ContractError("Reused score differs from the verified experiment 2 score")
+            raise ContractError("Reused score differs from its verified source")
     handoff.checker.rows["scores"] = indexed
     handoff.checker.check_scores()
     analysis, sessions = summarize(handoff, scores)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Score M4 experiments 1–5 with a shared, resumable judge ledger."""
+"""Score M4 experiments 1–6 with a resumable judge ledger."""
 from __future__ import annotations
 
 import argparse
@@ -21,7 +21,8 @@ from src.contracts.m4 import (
     query_sha256, row_key,
 )
 from src.evaluation.m4 import (
-    Handoff, SCORING_EXPERIMENTS, check_target_method, relative, score_domain, score_row, verify_scores,
+    COMMON, FIXED_FUSION, Handoff, SCORING_EXPERIMENTS, check_target_method, relative, score_domain, score_row,
+    verify_scores,
 )
 from src.evaluation.score import Judge, load_tokenizer, local_settings, validate_config, write_new
 
@@ -57,31 +58,63 @@ def source_scores(handoff, config, settings, tokenizer):
     source = handoff.source_run_dir / "E_evaluation"
     meta = load_json(source / "evaluation.json")
     digest = config_sha256(config)
-    if (meta["experiment_id"] != "exp2" or meta["evaluation_config_sha256"] != digest
+    adaptive = handoff.experiment["experiment_id"] == "exp6"
+    source_experiment = "exp4" if adaptive else "exp2"
+    if (meta["experiment_id"] != source_experiment or meta["evaluation_config_sha256"] != digest
             or meta["source_generation_run_id"] != handoff.source_run_dir.name):
         raise ContractError("Source scores have a different experiment, run or evaluation method")
     for field in ("manifest", "questions", "answers"):
         if meta["inputs"][field]["sha256"] != handoff.hashes[field]:
             raise ContractError(f"Source scores use a different {field} file")
-    for field in ("predictions", "requests", "evidence", "summaries"):
+    source_fields = ("predictions", "requests", "evidence") if adaptive else (
+        "predictions", "requests", "evidence", "summaries")
+    for field in source_fields:
         if meta["inputs"][field]["sha256"] != handoff.hashes["source_" + field]:
             raise ContractError(f"Source scores use different {field}")
     for name in ("scores.jsonl", "judge_requests.jsonl"):
         if file_sha256(source / name) != meta["outputs_sha256"][name]:
             raise ContractError(f"Source scoring output hash mismatch: {name}")
-    predictions = {key: handoff.checker.rows["predictions"][key] for key in handoff.reuse}
-    prepared, pending = handoff.prepare(config, tokenizer, predictions)
+    if adaptive:
+        source_run = handoff.source_run_dir
+        snapshot = source_run / "A_acceptance/generation_snapshot.json"
+        source_handoff = Handoff(source_experiment, source_run, snapshot, handoff.paths["manifest"].parents[1])
+        if meta["inputs"]["snapshot"]["sha256"] != source_handoff.hashes["snapshot"]:
+            raise ContractError("Experiment 4 scores use a different generation snapshot")
+        source_evidence = source_handoff.checker.rows["evidence"]
+        for key, evidence in handoff.checker.rows["evidence"].items():
+            fixed = source_evidence.get((FIXED_FUSION, *key[1:]))
+            if fixed is None or evidence["candidates"] != fixed["candidates"]:
+                raise ContractError("Experiment 6 candidate pools differ from experiment 4 fixed fusion")
+        handoff.paths["source_snapshot"] = snapshot
+        handoff.hashes["source_snapshot"] = source_handoff.hashes["snapshot"]
+        prepared, source_pending = source_handoff.prepare(config, tokenizer)
+    else:
+        source_handoff = handoff
+        predictions = {key: handoff.checker.rows["predictions"][key] for key in handoff.reuse}
+        prepared, source_pending = handoff.prepare(config, tokenizer, predictions)
     original = read_jsonl(source / "scores.jsonl")
     indexed = {row_key(row): row for row in original}
     if len(indexed) != len(original):
         raise ContractError("Duplicate source score keys")
-    verify_scores(handoff, indexed, prepared, digest, meta["run_id"],
-                  Judge(config, settings, source / "judge_requests.jsonl", "replay"))
+    source_judge = Judge(config, settings, source / "judge_requests.jsonl", "replay")
+    verify_scores(source_handoff, indexed, prepared, digest, meta["run_id"], source_judge)
     for name in ("evaluation.json", "scores.jsonl", "judge_requests.jsonl"):
         path = source / name
         handoff.paths["source_" + name] = path
         handoff.hashes["source_" + name] = file_sha256(path)
-    return indexed, pending.keys()
+    events = [event for event in source_judge.events if event.get("key") in source_pending]
+    return {key: indexed[row_key(ref)] for key, ref in handoff.reuse.items()}, events
+
+
+def reused_score_row(handoff, key, source, run_id):
+    row = {**source, "run_id": run_id,
+           "reused_from": {**handoff.reuse[key], "run_id": source["run_id"],
+                           "source_generation_run_id": source["source_generation_run_id"]}}
+    if handoff.experiment["experiment_id"] == "exp6":
+        prediction = handoff.checker.rows["predictions"][key]
+        row.update({field: prediction[field] for field in COMMON})
+        row["source_generation_run_id"] = prediction["run_id"]
+    return row
 
 
 def emit(path, value, *, lines=False):
@@ -143,9 +176,13 @@ def execute(args):
     if planned.get("judge_config_sha256") not in (None, config_hash):
         raise ContractError("Judge method differs from the planned evaluation config hash")
     prepared, pending = handoff.prepare(config, tokenizer)
-    original, source_keys = ({}, set())
-    if handoff.reuse and not args.preflight:
-        original, source_keys = source_scores(handoff, config, settings, tokenizer)
+    original, source_events = {}, []
+    if handoff.reuse and (not args.preflight or args.experiment == "exp6"):
+        original, source_events = source_scores(handoff, config, settings, tokenizer)
+    source_results = {}
+    if args.experiment == "exp6":
+        source_results = {event["key"]: event for event in source_events
+                          if event.get("key") in pending and event.get("event") == "completed"}
     output = (args.output_dir or args.run_dir / "E_evaluation").resolve()
     cache = args.cache.resolve()
     output_lock = (output / "evaluation.lock").resolve()
@@ -198,12 +235,16 @@ def execute(args):
             for event in judge.events
         ):
             raise ContractError("The paid ledger must belong to this M4 evaluation and method")
-        eligible = [key for key in pending if judge.cached(key, retry_invalid=args.retry_invalid) is None]
+        local_results = {key: judge.cached(key, retry_invalid=args.retry_invalid) for key in pending}
+        inherited = {key: result for key, result in source_results.items()
+                     if "verdict" not in (local_results[key] or {})}
+        eligible = [key for key, result in local_results.items() if result is None and key not in inherited]
         rules = Counter(item[2] for item in prepared.values())
         preflight = {"experiment": args.experiment, "predictions": len(prepared),
                      "reused_score_rows": len(handoff.reuse), "scoring_methods": dict(rules),
                      "unique_judge_inputs": len(pending), "new_requests_needed": len(eligible),
-                     "cached_successes": sum("verdict" in (judge.cached(key) or {}) for key in pending),
+                     "cached_successes": len(inherited) + sum("verdict" in (result or {})
+                                                              for result in local_results.values()),
                      "requests_started_in_ledger": judge.used}
         print(json.dumps(preflight, ensure_ascii=False), flush=True)
         if args.preflight:
@@ -221,7 +262,7 @@ def execute(args):
                     to_send,
                 ):
                     pass
-        results = {key: judge.cached(key) for key in pending}
+        results = {key: inherited.get(key) or judge.cached(key) for key in pending}
         unresolved = sum("verdict" not in (result or {}) for result in results.values())
         print(json.dumps({"requests_started_in_ledger": judge.used, "unresolved_judge_inputs": unresolved,
                           "stopped_after_request_error": judge.stopped}), flush=True)
@@ -236,19 +277,23 @@ def execute(args):
             rows[key] = score_row(prediction, item, config_hash, run_id, results.get(item[3]),
                                   domain=score_domain(handoff, prediction))
         for key, row in original.items():
-            rows[key] = {**row, "run_id": run_id,
-                         "reused_from": {**handoff.reuse[key], "run_id": row["run_id"],
-                                         "source_generation_run_id": row["source_generation_run_id"]}}
+            rows[key] = reused_score_row(handoff, key, row, run_id)
         checker = handoff.checker
         checker.rows["scores"] = rows
         checker.check_scores()
         events = [event for event in judge.events if event.get("key") in pending]
-        attempts = [event for event in events if event["event"] == "started" and event["key"] not in source_keys]
-        terminal = [event for event in events if event["event"] in ("completed", "failed")
-                    and event["key"] not in source_keys]
+        # A new request can use the same judge key as a source request.
+        source_records = {canonical_json(event) for event in source_events}
+        own_events = [event for event in events if canonical_json(event) not in source_records]
+        attempts = [event for event in own_events if event["event"] == "started"]
+        terminal = [event for event in own_events if event["event"] in ("completed", "failed")]
         tokens = [event.get("usage", {}).get("total_tokens") if event.get("usage") else None
                   for event in terminal]
-        payloads = {"scores.jsonl": [rows[key] for key in sorted(rows)], "judge_requests.jsonl": events}
+        audited = {canonical_json(event) for event in events}
+        inherited_events = [event for event in source_events if event.get("key") in inherited
+                            and canonical_json(event) not in audited]
+        payloads = {"scores.jsonl": [rows[key] for key in sorted(rows)],
+                    "judge_requests.jsonl": events + inherited_events}
         # Verify every surviving file before creating any missing files.
         for name in OUTPUT_FILES:
             if name in existing:
@@ -266,7 +311,7 @@ def execute(args):
             "runtime_versions": {name: version(name) for name in ("tokenizers", "openai", "python-dotenv")},
             "source_code_sha256": {name: file_sha256(ROOT / name) for name in
                                    ("scripts/evaluate_m4.py", "scripts/evaluate.py", "src/contracts/m4.py",
-                                    "src/evaluation/m4.py", "src/evaluation/score.py")},
+                                    "src/evaluation/m4.py", "src/evaluation/score.py", "src/retrieval/fusion.py")},
             "inputs": inputs,
             "outputs_sha256": {name: file_sha256(output / name) for name in OUTPUT_FILES},
             "counts": {"expected": len(rows), "reused": len(original),

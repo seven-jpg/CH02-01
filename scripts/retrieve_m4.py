@@ -60,6 +60,7 @@ from src.experiments.m4 import validate_plan
 from src.retrieval.fusion import (
     Allocation,
     FusionError,
+    adaptive_quality_payload,
     allocation_for_mode,
     quality_trigger,
     select_evidence,
@@ -629,26 +630,13 @@ def quality_for_adaptive(
     plan: dict[str, Any],
 ) -> tuple[dict[str, Any], bool]:
     image_sha = sample["images"][variant]["image_sha256"]
-    if quality is None:
-        return {"status": "error", "image_sha256": image_sha, "error_code": "quality_missing"}, False
-    row = quality.get((sample["interaction_id"], variant))
-    if row is None:
-        return {"status": "error", "image_sha256": image_sha, "error_code": "quality_missing"}, False
-    if row.get("status", "ok") != "ok":
-        return {
-            "status": "error",
-            "image_sha256": image_sha,
-            "error_code": "quality_source_error",
-        }, False
+    measurement = None if quality is None else quality.get((sample["interaction_id"], variant))
+    payload = adaptive_quality_payload(measurement, image_sha)
+    if payload["status"] == "error":
+        return payload, False
     adaptive = plan.get("adaptive", {})
     brightness_threshold = adaptive.get("brightness_threshold")
     sharpness_threshold = adaptive.get("sharpness_threshold")
-    payload = {
-        "status": "ok",
-        "image_sha256": image_sha,
-        "brightness": float(row["brightness"]),
-        "sharpness": float(row["sharpness"]),
-    }
     try:
         triggered = quality_trigger(payload, brightness_threshold, sharpness_threshold)
     except FusionError:

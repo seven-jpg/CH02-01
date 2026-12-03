@@ -148,6 +148,26 @@ def select_evidence(
     return selected, used
 
 
+def adaptive_quality_payload(measurement: dict[str, Any] | None, image_sha256: str) -> dict[str, Any]:
+    """Normalize an image measurement for the retrieval evidence record."""
+    if measurement is None:
+        return {"status": "error", "image_sha256": image_sha256, "error_code": "quality_missing"}
+    if measurement.get("image_sha256") != image_sha256:
+        raise FusionError("Quality measurement uses the wrong image hash")
+    status = measurement.get("status", "ok")
+    if status == "error":
+        return {"status": "error", "image_sha256": image_sha256, "error_code": "quality_source_error"}
+    if status != "ok":
+        raise FusionError("Invalid quality measurement status")
+    payload = {"status": "ok", "image_sha256": image_sha256}
+    for field in ("brightness", "sharpness"):
+        value = measurement.get(field)
+        if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+            raise FusionError(f"quality.{field} must be a nonnegative finite number")
+        payload[field] = float(value)
+    return payload
+
+
 def quality_trigger(
     quality: dict[str, Any] | None,
     brightness_threshold: float | int | None,

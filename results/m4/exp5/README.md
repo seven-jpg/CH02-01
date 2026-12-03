@@ -1,6 +1,6 @@
 # 实验5 跨域分析 结果
 
-新版的两个开发集已完成 E 评分并分别选出 `vision_fusion_none`。E 已确认并冻结本次选择。D 在固定的 50 道目标域测试题上生成一次融合条件，E 再评分。两条选参路径共用该次测试成绩。 [选参交接](E_domain_selection.json) · [实验入口](../../../experiments/m4/exp5/README.md)
+两个开发集各自选出 `vision_fusion_none`。两条选参路径共用一次目标域测试，在 50 道车辆题上答对 9 道，正确率 18.0%，Truthfulness 为 −0.640。 [选参交接](E_domain_selection.json) · [实验入口](../../../experiments/m4/exp5/README.md)
 
 ## 新版开发集选参
 
@@ -58,7 +58,34 @@ $params = @(
 python -X utf8 -B scripts/generate_m4.py run @params
 ```
 
-E 收到目标测试预测后，评分和分析入口额外传入 `--target-selection results/m4/exp5/E_domain_selection.json` 和上面的 `--evidence` 路径。
+## 目标域测试评分
+
+目标测试使用 50 道独立抽取的 `vehicle` 题及对应原图。评分沿用开发集的前 75 token 和 DeepSeek-V4.1-Flash 配置。50 次裁判请求全部成功，合计 126,929 token。 [测试集说明](../../../data/processed/m4/target_test/README.md) · [评分元数据](target_test-final-rag-v1/E_evaluation/evaluation.json)
+
+| 选参来源 | 测试条件 | 覆盖 | 正确 / 错误 / 拒答 | 技术失败 | 正确率 | Truthfulness |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 来源域开发、目标域开发 | 有图＋固定融合 | 50/50 | 9 / 41 / 0 | 0 | 18.0% | −0.640 |
+
+两个开发域的条件选择一致，所以本次目标测试只产生一份成绩。两条路径的测试差值为 0，反映它们复用了相同配置和预测。这次实验无法估计改用目标域开发数据选参的收益，也无法估计融合相对 Web 在目标测试上的增益。
+
+[逐题评分](target_test-final-rag-v1/E_evaluation/scores.jsonl) · [汇总](target_test-final-rag-v1/E_evaluation/analysis.json) · [图表](target_test-final-rag-v1/E_evaluation/comparison.png) · [结构验收](../checks/E_exp5_target_test_scoring.json)
+
+**实体与证据一致。** 一题问图中车辆制造商总部所在城市。实际请求同时包含 Image-KG 的 Kia K5 条目与 Web 片段中的 Kia 总部信息，模型回答韩国首尔，与参考一致。 [生成请求](target_test-final-rag-v1/D_generation/requests.jsonl#L28) · [评分](target_test-final-rag-v1/E_evaluation/scores.jsonl#L28)
+
+**检索内容指向同品牌的另一车型。** 一题问图中车型 2022 年销量第三的国家，参考为日产 Kicks 在日本。实际请求的 Image-KG 与两条 Web 片段均指向日产 Rogue，模型也按 Rogue 回答加拿大，裁判判错。 [生成请求](target_test-final-rag-v1/D_generation/requests.jsonl#L35) · [评分](target_test-final-rag-v1/E_evaluation/scores.jsonl#L35)
+
+在 `ch0201-e-score` 环境中，从仓库根目录可离线核对逐题评分及统计，无需裁判凭证。
+
+```powershell
+$run = 'results/m4/exp5/target_test-final-rag-v1'
+$score = @('--experiment', 'exp5', '--run-dir', $run,
+           '--snapshot', "$run/A_acceptance/generation_snapshot.json",
+           '--target-selection', 'results/m4/exp5/E_domain_selection.json',
+           '--evidence', "$run/C_retrieval/evidence_selected.jsonl")
+python -X utf8 -B scripts/analyze_m4.py @score
+```
+
+要重建逐题评分，在 `evaluate_m4.py` 中使用同一组 `$score` 参数，另外传入 `--cache "$run/E_evaluation/judge_requests.jsonl"` 和指向新目录的 `--output-dir`。离线重建的逐题评分、裁判审计和统计文件均与交付文件逐字节一致。
 
 ## 正式题的领域分布与得分
 

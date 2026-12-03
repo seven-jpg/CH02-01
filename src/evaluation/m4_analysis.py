@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 from statistics import mean
 
 from src.contracts.m4 import ContractError, row_key
-from src.evaluation.m4 import POINTS
+from src.evaluation.m4 import ADAPTIVE_FUSION, FIXED_FUSION, POINTS
 
 
 def metrics(rows):
@@ -165,7 +165,7 @@ def summarize(handoff, scores):
     if experiment_id == "exp2" and not comparisons:
         comparisons = [(conditions[a], conditions[b])
                        for a, b in ((0, 1), (0, 2), (0, 3), (1, 2), (1, 3))]
-    if experiment_id in ("exp4", "exp5") and len(conditions) == 2:
+    if experiment_id in ("exp4", "exp5", "exp6") and len(conditions) == 2:
         comparisons = [tuple(conditions)]
     by_group = {condition: [row for row in scores if row["condition_id"] == condition]
                 for condition in conditions}
@@ -190,7 +190,7 @@ def summarize(handoff, scores):
             scopes[f"turn/{turn}"] = lambda row, turn=turn: row["turn_index"] == turn
     else:
         scopes = {"all": lambda row: True}
-        if experiment_id == "exp4":
+        if experiment_id in ("exp4", "exp6"):
             for variant in experiment["variants"]:
                 scopes["variant/" + variant] = lambda row, variant=variant: row["image_variant"] == variant
     output = {"experiment_id": experiment["experiment_id"], "conditions": conditions,
@@ -208,7 +208,7 @@ def summarize(handoff, scores):
                        for c, rows in groups.items()},
             "pairs": [{"from": a, "to": b, **paired(groups[a], groups[b])} for a, b in comparisons],
         }
-    if experiment_id == "exp4":
+    if experiment_id in ("exp4", "exp6"):
         output["variants"] = experiment["variants"]
         output["perturbation_pairs"] = {}
         for condition, rows in by_group.items():
@@ -218,6 +218,8 @@ def summarize(handoff, scores):
                 variant: paired(variants["clean"], variant_rows, across_variants=True)
                 for variant, variant_rows in variants.items() if variant != "clean"
             }
+    if experiment_id == "exp6":
+        output["adaptive"] = adaptive_metrics(handoff, by_group)
     if experiment_id == "exp5":
         output["manifest_role"] = handoff.role
         if handoff.role == "target_test":
@@ -251,3 +253,33 @@ def summarize(handoff, scores):
                     "reused_answer_rows": sum("reused_from" in row for row in rows if scopes[scope](row)),
                 }
     return output, sessions
+
+
+def adaptive_metrics(handoff, by_group):
+    checker = handoff.checker
+    evidence = checker.rows["evidence"]
+    requests = checker.rows["requests"]
+    result = {}
+    for variant in handoff.experiment["variants"]:
+        adaptive = [row for row in by_group[ADAPTIVE_FUSION] if row["image_variant"] == variant]
+        fixed = [row for row in by_group[FIXED_FUSION] if row["image_variant"] == variant]
+        triggered = {row["interaction_id"] for row in adaptive
+                     if evidence[row_key(row)]["adaptive_triggered"]}
+        allocations = Counter((evidence[row_key(row)]["allocation_used"]["web"],
+                               evidence[row_key(row)]["allocation_used"]["image"]) for row in adaptive)
+        comparable = [row for row in adaptive if requests[row_key(row)]["status"] == "ok"
+                      and requests[(FIXED_FUSION, *row_key(row)[1:])]["status"] == "ok"]
+        result[variant] = {
+            "expected": len(adaptive), "triggered": len(triggered),
+            "trigger_rate": len(triggered) / len(adaptive),
+            "quality_failures": sum(evidence[row_key(row)]["quality"]["status"] != "ok" for row in adaptive),
+            "request_pairs": len(comparable),
+            "changed_requests": sum(requests[row_key(row)]["request_sha256"]
+                                    != requests[(FIXED_FUSION, *row_key(row)[1:])]["request_sha256"]
+                                    for row in comparable),
+            "allocations": [{"web": web, "image": image, "rows": count}
+                            for (web, image), count in sorted(allocations.items())],
+            "triggered_pair": paired([row for row in fixed if row["interaction_id"] in triggered],
+                                     [row for row in adaptive if row["interaction_id"] in triggered]),
+        }
+    return result

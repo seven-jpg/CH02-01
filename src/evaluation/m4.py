@@ -12,13 +12,16 @@ from src.contracts.m4 import (
 )
 from src.evaluation.score import cache_key, deterministic, messages, truncate
 from src.experiments.m4 import validate_target_evidence, validate_target_selection
+from src.retrieval.fusion import FusionError, adaptive_quality_payload
 
 
 COMMON = ("schema_version", "condition_id", "interaction_id", "image_variant",
           "manifest_sha256", "session_id", "turn_index", "split")
 POINTS = {"CORRECT": 1, "WRONG": -1, "MISSING": 0}
-SCORING_EXPERIMENTS = ("exp1", "exp2", "exp3", "exp4", "exp5")
+SCORING_EXPERIMENTS = ("exp1", "exp2", "exp3", "exp4", "exp5", "exp6")
 DOMAIN_ROLES = ("source_dev", "target_dev", "target_test")
+FIXED_FUSION = "vision_fusion_none"
+ADAPTIVE_FUSION = "vision_adaptive_none"
 
 
 def relative(path: Path, root: Path) -> str:
@@ -73,6 +76,15 @@ class Handoff:
         ])
         args.variant = self.experiment["variants"]
         args.condition = self.experiment.get("new_conditions", self.experiment["conditions"])
+        if experiment == "exp6":
+            quality_dev = data_root / "quality_dev/manifest.json"
+            quality_dev_hash = file_sha256(quality_dev)
+            if (role != "robust_eval" or quality_dev_hash != snapshot["manifests"]["quality_dev"]["file_sha256"]
+                    or quality_dev_hash != self.plan["adaptive"]["quality_dev_manifest_sha256"]):
+                raise ContractError("Experiment 6 must bind the robust evaluation and quality dev manifests")
+            args.other_manifest = [quality_dev]
+            self.paths["quality_dev_manifest"] = quality_dev
+            self.hashes["quality_dev_manifest"] = quality_dev_hash
         self.checker = checker = Checker(args)
         checker.initialize(conditions_config=conditions)
         checker.plan = self.plan
@@ -95,10 +107,52 @@ class Handoff:
             if source_run_dir is None:
                 raise ContractError("Experiment 3 requires --source-run-dir for experiment 2")
             self._load_reuse(conditions)
+        elif experiment == "exp6":
+            self._load_adaptive_reuse(data / "quality.jsonl")
         checker.check_evidence()
         checker.check_requests_predictions()
         checker.check_reuse()
         self.answers = {row["interaction_id"]: row["answer"] for row in read_jsonl(self.paths["answers"])}
+
+    def _load_adaptive_reuse(self, quality_path):
+        source = self.source_run_dir
+        if source is None:
+            raise ContractError("Experiment 6 requires --source-run-dir for experiment 4")
+        checker = self.checker
+        for kind, path in stage_paths(source).items():
+            self.paths["source_" + kind] = path
+            self.hashes["source_" + kind] = file_sha256(path)
+        checker.args.reuse_requests = [self.paths["source_requests"]]
+        checker.args.reuse_predictions = [self.paths["source_predictions"]]
+
+        quality_rows = read_jsonl(quality_path)
+        quality = {(row["interaction_id"], row["image_variant"]): row for row in quality_rows}
+        if len(quality) != len(quality_rows) or not quality.keys() <= {key[1:] for key in checker.expected}:
+            raise ContractError("Experiment 6 quality records must use unique expected question and image keys")
+        self.paths["quality"] = quality_path
+        self.hashes["quality"] = file_sha256(quality_path)
+
+        for key, prediction in checker.rows["predictions"].items():
+            if key[0] == ADAPTIVE_FUSION:
+                measured = quality.get(key[1:])
+                evidence = checker.rows["evidence"][key]
+                image_sha = checker.samples[key[1]]["images"][key[2]]["image_sha256"]
+                try:
+                    expected_quality = adaptive_quality_payload(measured, image_sha)
+                except FusionError as exc:
+                    raise ContractError(str(exc)) from exc
+                if evidence.get("quality") != expected_quality:
+                    raise ContractError("Adaptive evidence quality differs from the normalized measurement")
+                if expected_quality["status"] == "error":
+                    checker.check_evidence_budget(key, evidence, checker.conditions[key[0]])
+            ref = prediction.get("reused_from")
+            if ref is None and key[0] == ADAPTIVE_FUSION:
+                continue
+            if (not isinstance(ref, dict) or ref.get("run_id") != source.name
+                    or row_key(ref) != (FIXED_FUSION, *key[1:])):
+                raise ContractError("Experiment 6 reuse must refer to the matching fixed-fusion prediction")
+            self.reuse[key] = ref
+            del self.new_predictions[key]
 
     def _bind_test_selection(self, snapshot, selection_path, selected_evidence, data_root):
         if selection_path is None:

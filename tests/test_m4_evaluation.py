@@ -2,6 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stdout
 import io
+import json
 import os
 from pathlib import Path
 import sys
@@ -12,14 +13,34 @@ from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from scripts import analyze_m4, evaluate_m4, generate_m4
+from scripts.check_m4_artifacts import Checker
 from src.contracts.m4 import ContractError, config_sha256, file_sha256, load_json, read_jsonl, row_key
-from src.evaluation.m4 import Handoff
+from src.evaluation.m4 import ADAPTIVE_FUSION, FIXED_FUSION, Handoff
 from src.evaluation.m4_analysis import compare_session_truthfulness, paired, paired_sessions, session_rows
+from src.evaluation.m4_plots import adaptive_quality
 from src.evaluation.score import make_config, write_new
 from src.experiments.m4 import select_dev_condition
 
 
 class M4PairingTests(unittest.TestCase):
+    def test_adaptive_plot_labels_follow_condition_ids(self):
+        fixed, adaptive = "vision_fusion_none", "vision_adaptive_none"
+        fixed_metrics = {"accuracy": 0.22, "truthfulness": -0.56}
+        adaptive_metrics = {"accuracy": 0.26, "truthfulness": -0.48}
+        plot_axes = [Mock(), Mock()]
+        adaptive_quality(plot_axes, {
+            "variants": ["blur_strong"],
+            "scopes": {"variant/blur_strong": {"pairs": [{
+                "from": adaptive, "to": fixed, "first": adaptive_metrics, "second": fixed_metrics,
+                "expected": 50, "common_scored": 50,
+            }]}},
+            "adaptive": {"blur_strong": {"triggered": 45}},
+        })
+        for axis, values in zip(plot_axes, ((22, 26), (-0.56, -0.48))):
+            self.assertEqual({"Fixed fusion": [values[0]], "Adaptive fusion": [values[1]]}, {
+                call.kwargs["label"]: call.args[1] for call in axis.plot.call_args_list
+            })
+
     def test_robustness_pairs_same_question_and_reports_scored_coverage(self):
         clean = [{"interaction_id": "first", "status": "ok", "verdict": "CORRECT"},
                  {"interaction_id": "second", "status": "ok", "verdict": "WRONG"}]
@@ -61,6 +82,92 @@ class M4PairingTests(unittest.TestCase):
         self.assertEqual(1, result["paired"][0]["common_complete_sessions"])
         self.assertAlmostEqual(-1 / 3, result["paired"][0]["truthfulness_delta"]["all_turns"])
         self.assertEqual(0, result["paired"][0]["truthfulness_delta"]["official_early_stop"])
+
+
+class AdaptiveHandoffTests(unittest.TestCase):
+    def test_missing_quality_requires_recorded_fixed_allocation_fallback(self):
+        key = (ADAPTIVE_FUSION, "q1", "occlusion")
+        image_sha = "a" * 64
+        fixed = {"web": 3000, "image": 3000}
+        checker = Checker(SimpleNamespace())
+        checker.expected = {key}
+        checker.samples = {"q1": {"images": {"occlusion": {"image_sha256": image_sha}}}}
+        checker.conditions = {ADAPTIVE_FUSION: {"evidence_mode": "fusion_adaptive"}}
+        checker.plan = {"adaptive": {"brightness_threshold": 100, "sharpness_threshold": 40,
+                                     "missing_quality_policy": "use_fixed_and_record_missing"},
+                        "retrieval": {"fixed_allocation": fixed, "total_evidence_chars": 6000}}
+        fallback = {"quality": {"status": "error", "image_sha256": image_sha, "error_code": "quality_missing"},
+                    "adaptive_triggered": False, "allocation_used": fixed, "selected": []}
+        checker.rows = {"predictions": {key: {}}, "evidence": {key: fallback}}
+        handoff = Handoff.__new__(Handoff)
+        handoff.source_run_dir = Path("exp4-source")
+        handoff.checker = checker
+        handoff.paths, handoff.hashes = {}, {}
+        quality_path = Path("quality.jsonl")
+        with patch("src.evaluation.m4.read_jsonl", return_value=[]) as load, \
+                patch("src.evaluation.m4.file_sha256", return_value="b" * 64):
+            handoff._load_adaptive_reuse(quality_path)
+            self.assertEqual("b" * 64, handoff.hashes["quality"])
+            for changed, message in (
+                ({"quality": {**fallback["quality"], "error_code": "quality_source_error"}}, "normalized measurement"),
+                ({"adaptive_triggered": True}, "trigger differs"),
+                ({"allocation_used": {"web": 4500, "image": 1500}}, "allocation_used differs"),
+            ):
+                with self.subTest(changed=changed), self.assertRaisesRegex(ContractError, message):
+                    checker.rows["evidence"][key] = {**fallback, **changed}
+                    handoff._load_adaptive_reuse(quality_path)
+            values = {"brightness": 115, "sharpness": 65}
+            measured = {"interaction_id": key[1], "image_variant": key[2], "image_sha256": image_sha, **values}
+            for measurement, payload in (
+                (measured, {"status": "ok", "image_sha256": image_sha, **values}),
+                ({**measured, "status": "error"}, {**fallback["quality"], "error_code": "quality_source_error"}),
+            ):
+                with self.subTest(measurement=measurement):
+                    load.return_value = [measurement]
+                    checker.rows["evidence"][key] = {**fallback, "quality": payload}
+                    handoff._load_adaptive_reuse(quality_path)
+            load.return_value = [{**measured, "image_sha256": "c" * 64}]
+            with self.assertRaisesRegex(ContractError, "wrong image hash"):
+                handoff._load_adaptive_reuse(quality_path)
+            invalid = {"interaction_id": "q2", "image_variant": "occlusion"}
+            load.return_value = [invalid]
+            with self.assertRaisesRegex(ContractError, "unique expected question and image keys"):
+                handoff._load_adaptive_reuse(quality_path)
+
+    def test_source_scores_require_exp4_candidate_pools_for_both_exp6_conditions(self):
+        source = Path("exp4-source")
+        identity = ("q1", "occlusion")
+        candidates = {"web": [{"doc_id": "web-1", "text": "original"}], "image": []}
+        changed = {"web": [{"doc_id": "web-1", "text": "changed"}], "image": []}
+        source_handoff = SimpleNamespace(
+            hashes={"snapshot": "digest"}, prepare=Mock(return_value=({}, {})),
+            checker=SimpleNamespace(rows={"evidence": {(FIXED_FUSION, *identity): {"candidates": candidates}}}),
+        )
+        inputs = {name: {"sha256": "digest"} for name in
+                  ("manifest", "questions", "answers", "evidence", "requests", "predictions", "snapshot")}
+        meta = {"experiment_id": "exp4", "evaluation_config_sha256": config_sha256({}),
+                "source_generation_run_id": source.name, "inputs": inputs, "run_id": "score-exp4",
+                "outputs_sha256": dict.fromkeys(("scores.jsonl", "judge_requests.jsonl"), "digest")}
+        evidence = {(condition, *identity): {"candidates": candidates} for condition in (FIXED_FUSION, ADAPTIVE_FUSION)}
+        handoff = SimpleNamespace(
+            source_run_dir=source, experiment={"experiment_id": "exp6"}, reuse={},
+            paths={"manifest": Path("data/robust_eval/manifest.json")},
+            hashes=dict.fromkeys(("manifest", "questions", "answers", "source_evidence", "source_requests",
+                                  "source_predictions"), "digest"),
+            checker=SimpleNamespace(rows={"evidence": evidence}),
+        )
+        with patch.object(evaluate_m4, "Handoff", return_value=source_handoff), \
+                patch.object(evaluate_m4, "load_json", return_value=meta), \
+                patch.object(evaluate_m4, "file_sha256", return_value="digest"), \
+                patch.object(evaluate_m4, "read_jsonl", return_value=[]), \
+                patch.object(evaluate_m4, "Judge", return_value=SimpleNamespace(events=[])):
+            for condition in (FIXED_FUSION, ADAPTIVE_FUSION):
+                key = (condition, *identity)
+                evidence[key] = {"candidates": changed}
+                with self.subTest(condition=condition), self.assertRaisesRegex(ContractError, "candidate pools differ"):
+                    evaluate_m4.source_scores(handoff, {}, {}, None)
+                evidence[key] = {"candidates": candidates}
+            self.assertEqual(({}, []), evaluate_m4.source_scores(handoff, {}, {}, None))
 
 
 class TargetSelectionTests(unittest.TestCase):
@@ -268,12 +375,14 @@ class M4EvaluationTests(unittest.TestCase):
             self.enterContext(patch.object(module, "load_tokenizer", return_value=object()))
         self.enterContext(redirect_stdout(io.StringIO()))
 
-    def score(self, *, cache=None, paid=True, request_limit=1):
-        args = ["--experiment", "exp1", "--run-dir", str(self.run_dir),
+    def score(self, *, cache=None, paid=True, request_limit=1, experiment="exp1", preflight=False):
+        args = ["--experiment", experiment, "--run-dir", str(self.run_dir),
                 "--snapshot", str(self.base / "snapshot.json"), "--config", str(self.config_path),
                 "--cache", str(cache or self.cache), "--output-dir", str(self.output)]
         if paid:
             args += ["--allow-paid-api", "--max-api-requests", str(request_limit)]
+        if preflight:
+            args += ["--preflight"]
         return evaluate_m4.execute(evaluate_m4.parser().parse_args(args))
 
     def test_output_lock_serializes_writers_with_different_ledgers(self):
@@ -329,6 +438,56 @@ class M4EvaluationTests(unittest.TestCase):
         self.assertEqual(2, self.create.call_count)
         starts = [row["key"] for row in read_jsonl(self.cache) if row["event"] == "started"]
         self.assertEqual(["judge-input", "second-judge-input"], starts)
+
+    def test_judge_usage_counts_new_attempts_for_a_source_key(self):
+        self.response.usage = SimpleNamespace(model_dump=lambda: {"total_tokens": 100})
+        self.assertEqual(0, self.score())
+        source_events = read_jsonl(self.cache)
+        self.handoff.reuse = {("vision_fusion_none", "source-question", "clean"): {}}
+        with patch.object(evaluate_m4, "source_scores", return_value=({}, source_events)):
+            self.output = self.base / "replayed"
+            self.assertEqual(0, self.score(paid=False))
+            reused = load_json(self.output / "evaluation.json")["judge_usage"]
+            self.create.assert_called_once()
+
+            self.output = self.base / "fresh"
+            self.assertEqual(0, self.score(cache=self.base / "fresh-ledger.jsonl"))
+            fresh = load_json(self.output / "evaluation.json")["judge_usage"]
+        self.assertEqual(2, self.create.call_count)
+        self.assertEqual((0, 0, 0), (reused["new_attempts"], reused["completed_responses"], reused["known_total_tokens"]))
+        self.assertEqual((1, 1, 100), (fresh["new_attempts"], fresh["completed_responses"], fresh["known_total_tokens"]))
+
+    def test_exp6_inherits_successful_judgments_without_spending_local_budget(self):
+        self.response.usage = SimpleNamespace(model_dump=lambda: {"total_tokens": 100})
+        self.assertEqual(0, self.score())
+        source_events = read_jsonl(self.cache)
+        prepared, pending = self.handoff.prepare.return_value
+        first = next(iter(prepared))
+        second = (first[0], "q2", first[2])
+        self.handoff.new_predictions[second] = {**self.handoff.new_predictions[first], "interaction_id": second[1]}
+        prepared[second] = (*prepared[first][:-1], "second-judge-input")
+        pending["second-judge-input"] = []
+        self.handoff.reuse = {("vision_fusion_none", "source-question", "clean"): {}}
+        self.output = self.base / "exp6"
+        local = self.base / "exp6-ledger.jsonl"
+        with patch.object(evaluate_m4, "source_scores", return_value=({}, source_events)):
+            with redirect_stdout(io.StringIO()) as stdout:
+                self.assertEqual(0, self.score(cache=local, paid=False, experiment="exp6", preflight=True))
+            preflight = json.loads(stdout.getvalue())
+            self.assertEqual((1, 1, 0), (preflight["new_requests_needed"], preflight["cached_successes"],
+                                         preflight["requests_started_in_ledger"]))
+            self.assertFalse(local.exists())
+            self.assertEqual(0, self.score(cache=local, experiment="exp6"))
+            journal = read_jsonl(local)
+            self.assertEqual(["second-judge-input"] * 2, [event["key"] for event in journal])
+            audit = self.output / "judge_requests.jsonl"
+            self.assertEqual(journal + source_events, read_jsonl(audit))
+            usage = load_json(self.output / "evaluation.json")["judge_usage"]
+            self.assertEqual((1, 1, 100), (usage["new_attempts"], usage["completed_responses"], usage["known_total_tokens"]))
+            self.output = self.base / "exp6-replay"
+            self.assertEqual(0, self.score(cache=audit, paid=False, experiment="exp6"))
+            self.assertEqual(read_jsonl(audit), read_jsonl(self.output / "judge_requests.jsonl"))
+        self.assertEqual(2, self.create.call_count)
 
     def test_resume_completes_partial_export_without_calling_judge(self):
         def interrupted(path, value, **kwargs):

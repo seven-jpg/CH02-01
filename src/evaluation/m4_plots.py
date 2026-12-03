@@ -4,12 +4,14 @@ from __future__ import annotations
 from io import BytesIO
 
 from src.contracts.m4 import ContractError
+from src.evaluation.m4 import ADAPTIVE_FUSION, FIXED_FUSION
 
 
 LABELS = {
     "text_web_none": "Text + Web",
     "vision_web_none": "Image + Web",
     "vision_fusion_none": "Image + Fusion",
+    "vision_adaptive_none": "Adaptive fusion",
     "vision_fusion_full": "Full history",
     "vision_fusion_summary": "Summary",
     "vision_fusion_window2": "Last two turns",
@@ -108,6 +110,29 @@ def robustness(ax, analysis, metric, variants, labels):
     ax.legend(frameon=False, fontsize=8)
 
 
+def adaptive_quality(axes, analysis):
+    variants = analysis["variants"]
+    pairs = [analysis["scopes"]["variant/" + variant]["pairs"][0] for variant in variants]
+    metrics_by_condition = [{pair["from"]: pair["first"], pair["to"]: pair["second"]} for pair in pairs]
+    labels = [f"{VARIANT_LABELS[variant]}\n{analysis['adaptive'][variant]['triggered']}/{pair['expected']}"
+              for variant, pair in zip(variants, pairs)]
+    counts = [pair["common_scored"] for pair in pairs]
+    if any(count != pair["expected"] for count, pair in zip(counts, pairs)):
+        labels = [f"{label}\nscored: {count}" for label, count in zip(labels, counts)]
+    axes[0].figure.supxlabel("Counts below each version show how often the adaptive rule triggered.", fontsize=9)
+    for ax, metric, factor, title in zip(axes, ("accuracy", "truthfulness"), (100, 1),
+                                         ("Accuracy (%)", "Truthfulness (mean score)")):
+        for condition, label, style, color in ((FIXED_FUSION, "Fixed fusion", "o-", TEAL),
+                                               (ADAPTIVE_FUSION, "Adaptive fusion", "s--", GOLD)):
+            values = [metrics[condition][metric] for metrics in metrics_by_condition]
+            ax.plot(range(len(labels)), [float("nan") if value is None else value * factor for value in values],
+                    style, color=color, label=label)
+        ax.set_xticks(range(len(labels)), labels, fontsize=8)
+        ax.set_title(title, loc="left")
+        ax.grid(axis="y", alpha=0.25)
+        ax.legend(frameon=False, fontsize=8)
+
+
 def render(analysis, path):
     if path.exists():
         raise ContractError("Choose a new path for the comparison PNG")
@@ -131,10 +156,14 @@ def render(analysis, path):
     with plt.rc_context({"axes.spines.top": False, "axes.spines.right": False,
                          "axes.titleweight": "bold", "axes.labelcolor": "#263746",
                          "xtick.color": "#263746", "ytick.color": "#263746", "font.size": 10}):
+        figure_size = {"exp2": (11, 7.0), "exp6": (12.5, 4.0)}.get(experiment, (11, 3.6))
         fig, axes = plt.subplots(2 if experiment == "exp2" else 1, 2,
-                                 figsize=(11, 7.0 if experiment == "exp2" else 3.6),
+                                 figsize=figure_size,
                                  layout="constrained")
-        if experiment == "exp4":
+        if experiment == "exp6":
+            fig.suptitle("Experiment 6 | Fixed and adaptive fusion on paired questions", fontweight="bold")
+            adaptive_quality(axes, analysis)
+        elif experiment == "exp4":
             fig.suptitle("Experiment 4 | Paired change from clean images", fontweight="bold")
             variants = [variant for variant in analysis["variants"] if variant != "clean"]
             counts = [[analysis["perturbation_pairs"][group][variant]["common_scored"] for group in groups]

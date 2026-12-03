@@ -66,21 +66,29 @@ foreach ($number in 1, 2, 3) {
 
 ## 新版检索评分复核
 
-新版评分仍使用同一方法。取 `final-rag-v1` 运行目录内的 `A_acceptance/generation_snapshot.json`，实验 3 的复用源也取新版实验 2。下面复核已交付的实验 1–4 和实验 5 开发集，无需裁判凭证。
+新版评分仍使用同一方法。取各运行目录内的 `A_acceptance/generation_snapshot.json`，实验 3 和实验 6 的复用源分别取新版实验 2 和实验 4。下面复核已交付的实验 1–6，无需裁判凭证。
 
-实验 1–4 有效评分分别为 300/300、551/552、689/690 和 600/600。实验 3 的技术失败来自实验 2 的同一条记录。实验 5 两个开发集各 60/60，50 道目标测试题及融合条件已冻结，待正式生成和评分。新版实付裁判请求 938 次，含 3 次补试，复用旧账本结果的请求不重复计入。 [新版验收与用量](checks/E_final_rag_scoring.json)
+实验 1–4 有效评分分别为 300/300、551/552、689/690 和 600/600。实验 3 的技术失败来自实验 2 的同一条记录。实验 5 两个开发集各 60/60，目标测试为 50/50。实验 1–4 和实验 5 开发集实付裁判请求 938 次，含 3 次补试。目标测试另用 50 次，无补试。 [实验 5 目标测试](exp5/README.md#目标域测试评分) · [新版验收与用量](checks/E_final_rag_scoring.json)
+
+实验 6 有效评分 600/600，直接复用实验 4 的 396 条评分，其余评分共新增 74 次裁判请求，无补试。 [实验 6 结果](exp6/README.md) · [结构验收](checks/E_exp6_adaptive_scoring.json)
 
 ```powershell
-foreach ($number in 1, 2, 3, 4, 5) {
+foreach ($number in 1, 2, 3, 4, 5, 6) {
     $experiment = "exp$number"
-    $names = if ($number -eq 5) { 'source_dev', 'target_dev' } else { $experiment }
+    $names = if ($number -eq 5) { 'source_dev', 'target_dev', 'target_test' } else { $experiment }
     foreach ($name in $names) {
-        $run = "results/m4/$experiment/$name-final-rag-v1"
+        $version = if ($number -eq 6) { 'final-v1' } else { 'final-rag-v1' }
+        $run = "results/m4/$experiment/$name-$version"
         $params = @('--experiment', $experiment, '--run-dir', $run,
                     '--snapshot', "$run/A_acceptance/generation_snapshot.json")
         if ($number -eq 3) { $params += @('--source-run-dir', 'results/m4/exp2/exp2-final-rag-v1') }
+        if ($number -eq 6) { $params += @('--source-run-dir', 'results/m4/exp4/exp4-final-rag-v1') }
         if ($number -le 3) {
             $params += @('--baseline-run-dir', "results/m4/$experiment/$experiment-k1-v1")
+        }
+        if ($name -eq 'target_test') {
+            $params += @('--target-selection', 'results/m4/exp5/E_domain_selection.json',
+                         '--evidence', "$run/C_retrieval/evidence_selected.jsonl")
         }
         python -X utf8 -B scripts/analyze_m4.py @params
         if ($LASTEXITCODE -notin 0, 2) { throw "复核失败：$run" }

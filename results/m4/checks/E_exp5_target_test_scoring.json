@@ -1,0 +1,63 @@
+{
+  "schema_version": "m4.v1",
+  "checked_at_utc": "2026-12-02T14:19:11.548345+00:00",
+  "valid": true,
+  "formal_ready": false,
+  "structural_handoff_complete": true,
+  "errors": [],
+  "warnings": [],
+  "missing_stages": [],
+  "counts": {
+    "data": {
+      "questions": 50,
+      "sessions": 50,
+      "expected_condition_rows": 50
+    },
+    "evidence": {
+      "rows": 50,
+      "statuses": {
+        "ok": 50
+      }
+    },
+    "requests": {
+      "rows": 50,
+      "statuses": {
+        "ok": 50
+      }
+    },
+    "predictions": {
+      "rows": 50,
+      "statuses": {
+        "ok": 50
+      }
+    },
+    "scores": {
+      "rows": 50,
+      "statuses": {
+        "ok": 50
+      }
+    }
+  },
+  "input_files_sha256": {
+    "data\\processed\\m4\\target_test\\manifest.json": "a3826e30df392b77c8c3d26d5e9b630d7f1bf2ac954bf722264851fe81ae768e",
+    "experiments\\m4\\conditions.json": "ebd1bdaddf81fecedba4630c928b8c56cf95a77bff5febdaff2e4de0b7bde2fb",
+    "results\\m4\\exp5\\target_test-final-rag-v1\\C_retrieval\\plan_final.json": "952d0dd54130bb2eee7c8528e3c49a6ef308fc5cc98a6b789b9ec26575120db7",
+    "data\\processed\\m4\\source_dev\\manifest.json": "fe6103e25b26dc91324308caa39cc2ba09b70d4eea18fdc4ee64b9dbc6d59296",
+    "data\\processed\\m4\\target_dev\\manifest.json": "aca32c7d40c786a3f286395585a4a2e68b71bc13111630b9890a2e285fac84b6",
+    "data\\processed\\m4\\target_test\\questions.jsonl": "e4a9744ef2689ed8103ad3d363d39d4cf8e7a48c55becc8457f7d6aec63ac157",
+    "data\\processed\\m4\\target_test\\answers.jsonl": "9aa7ddac997bc6cf0e7fe8645867e8351f2c28561f83d04f6af19a91f941965a",
+    "results\\m4\\exp5\\target_test-final-rag-v1\\C_retrieval\\evidence_selected.jsonl": "5734a5231e93ca0cfe4fe76abb9de7fc4cd8c8204c97bbb96816126d6c7db165",
+    "results\\m4\\exp5\\target_test-final-rag-v1\\D_generation\\requests.jsonl": "d0f36dda45c18987c7c666c19a27af8808a96ac04a1d1e78d1c6ee043f379d11",
+    "results\\m4\\exp5\\target_test-final-rag-v1\\D_generation\\predictions.jsonl": "98c3adeeb9e674287c74b6e22f591955934d4310ff2fe304a24905a811c32f35",
+    "results\\m4\\exp5\\target_test-final-rag-v1\\E_evaluation\\scores.jsonl": "0d97bbb95742c2ac3da17c3855f368a9c03d6579cc982a549d2239aa046861a1"
+  },
+  "unverified_checks": [
+    "Dataset/index/provider provenance and real API transmission require source records.",
+    "Image hashes check bytes; full image decoding remains B/C/D's responsibility.",
+    "Summary semantic fidelity, judge correctness and tokenizer truncation require D/E checks.",
+    "Formal configuration freeze and development-only parameter choice need the freeze record.",
+    "History/summary prompt templates and actual provider transmission need D's adapter audit.",
+    "Adaptive quality values must be traced back to B's measured images; this checker verifies declared values and quotas."
+  ],
+  "technical_failures": 0
+}
